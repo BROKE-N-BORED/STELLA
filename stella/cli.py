@@ -183,9 +183,17 @@ JSON_COMMANDS = frozenset({
     "clone-profile", "clone-project",
     "save-key", "list-keys", "remove-key",
     # R112: the new read/write commands print a structured result
-    # too. howto is not here: it prints guide text, so --json is
-    # refused for it like the other text-only commands.
+    # too.
     "mark-ready", "notes", "probe-results", "debug-report",
+    # v0.37.0 (N44): five instant commands join the set. The help
+    # always promised --json everywhere except the seven
+    # long-running commands, but these five refused it with a
+    # "prints progress lines" reason that was never true of
+    # them. delete-checkpoint and prune-checkpoints already had
+    # finished --json branches the gate made unreachable; howto,
+    # sleep-delete, and sleep-prune gained theirs here.
+    "howto", "delete-checkpoint", "prune-checkpoints",
+    "sleep-delete", "sleep-prune",
 })
 
 
@@ -1326,6 +1334,11 @@ def cmd_delete_checkpoint(args) -> int:
     )
 
     store = _store()
+    # v0.37.0 (N46): the profile and project are resolved first,
+    # like every sibling command, so a typo'd name is blamed on
+    # the name, not on the checkpoint.
+    store.get_profile(args.profile)
+    store.get_project(args.profile, args.name)
     target = None
     for ck in list_checkpoints(store, args.profile, args.name):
         if ck["step"] == args.step:
@@ -1386,6 +1399,12 @@ def cmd_prune_checkpoints(args) -> int:
     )
 
     store = _store()
+    # v0.37.0 (N46): resolve the profile and project first. An
+    # empty checkpoint list for a name that does not exist used
+    # to read as "nothing to do" and exit 0, a cheerful success
+    # for a typo.
+    store.get_profile(args.profile)
+    store.get_project(args.profile, args.name)
     checkpoints = list_checkpoints(store, args.profile, args.name)
     keep = args.keep
     doomed = checkpoints[:-keep] if len(checkpoints) > keep else []
@@ -1522,8 +1541,13 @@ def cmd_train(args) -> int:
         )
     health = check_dataset(store, args.profile, args.project, dataset_ref)
     if health["status"] in ("missing", "invalid"):
-        print(f"stella: {health['error']}", file=sys.stderr)
-        return 1
+        # v0.37.0 (N45): raise, like the base-ref failure below
+        # does, instead of printing and returning here. main()'s
+        # StellaError branch prints the same clean line on
+        # stderr, and under --json it also prints the JSON error
+        # document on stdout, so a failed dry run speaks JSON
+        # like its sibling commands instead of staying silent.
+        raise StellaError(health["error"])
     # R52: under --json the dry-run branch below prints one JSON
     # document, so the dataset lines stay silent here — a prose
     # line ahead of the document would break a script's parse.
@@ -1767,7 +1791,10 @@ def cmd_export_gguf(args) -> int:
     )
     print(f"Modelfile: {result['modelfile']}")
     print()
-    print("Create the Ollama model with:")
+    # v0.37.0 (N47): one action, one name. The window calls this
+    # "Put it in Ollama" (v0.34.0); the CLI kept the old words,
+    # so the same action had two names.
+    print("Put it in Ollama with:")
     print(f"  {result['ollama_create']}")
     print(f"Then run it: ollama run {result['ollama_name']}")
     print("(Or let Stella do it: add --create to the export command.)")
@@ -1801,7 +1828,12 @@ def cmd_export_gguf(args) -> int:
             timeout=SUBPROCESS_TIMEOUT_SECONDS,
         )
         print()
-        print(f"Created in Ollama as {result['ollama_name']}.")
+        # v0.37.0 (N47): the window's success sentence, word for
+        # word, so the finished action reads the same everywhere.
+        print(
+            f"{result['ollama_name']} is in Ollama now. "
+            "It will show up in Code Forge's model list."
+        )
         if output:
             print(output)
     return 0
@@ -1924,6 +1956,20 @@ def cmd_create_project(args) -> int:
         kwargs["metamorph_mode"] = args.metamorph
     if getattr(args, "metamorph_notes", None):
         kwargs["metamorph_notes"] = args.metamorph_notes
+    # v0.37.0 (N48): a dataset named at creation is checked now,
+    # with the same health check train's pre-flight runs, so a
+    # typo'd path is refused here in plain words instead of
+    # creating a project that can never train and only failing
+    # later, at train time.
+    dataset_ref = kwargs.get("dataset_ref") or ""
+    if dataset_ref:
+        from .train import check_dataset
+
+        health = check_dataset(
+            store, args.profile, args.name, dataset_ref
+        )
+        if health["status"] in ("missing", "invalid"):
+            raise StellaError(health["error"])
     data = store.create_project(
         args.profile,
         args.name,
@@ -2158,6 +2204,17 @@ def cmd_sleep_delete(args) -> int:
     result = delete_sleep_cycle(
         store, args.profile, args.project, args.cycle
     )
+    if _as_json(args):
+        # v0.37.0 (N44): the structured form, like
+        # delete-checkpoint's.
+        _print_json({
+            "profile": args.profile,
+            "project": args.project,
+            "action": "sleep-cycle-deleted",
+            "cycle": result["cycle"],
+            "freed_bytes": result["freed_bytes"],
+        })
+        return 0
     print(
         f"Deleted sleep cycle {result['cycle']}, freed "
         f"{_fmt_size(result['freed_bytes'])}."
@@ -2188,6 +2245,16 @@ def cmd_sleep_prune(args) -> int:
     result = prune_sleep_cycles(
         store, args.profile, args.project, keep=args.keep
     )
+    if _as_json(args):
+        # v0.37.0 (N44): the structured form, like
+        # prune-checkpoints'.
+        _print_json({
+            "profile": args.profile,
+            "project": args.project,
+            "action": "sleep-cycles-pruned",
+            **result,
+        })
+        return 0
     if not result["deleted"]:
         print(
             f"Nothing to prune: {len(result['kept'])} cycle"
@@ -2214,6 +2281,7 @@ def cmd_chat(args) -> int:
         get_custom_config,
         has_key,
         missing_key_message,
+        stale_list_notes,
     )
 
     store = _store()
@@ -2270,6 +2338,11 @@ def cmd_chat(args) -> int:
         on_narration=lambda text: print(text, flush=True),
         on_progress=lambda text: print(text, flush=True),
     )
+    # v0.37.0 (N41): the stale-list notes (R51) show here too.
+    # They used to appear only in Settings, so a rotted default
+    # model surfaced in chat as an unexplained failure.
+    for note in stale_list_notes():
+        print(note)
     print(
         "Hi. Tell me what you want to train, and I will set it up "
         "and run it for you. Type /quit to exit."
@@ -2420,17 +2493,34 @@ def cmd_save_key(args) -> int:
     if not key:
         print("stella: paste a key first.", file=sys.stderr)
         return 1
-    save_key(
+    backup = save_key(
         store.home, provider, key,
         base_url=getattr(args, "base_url", "") or "",
         model=getattr(args, "model", "") or "",
     )
+    # v0.37.0 (N43): saving over a damaged keys file keeps the
+    # damaged file as a backup, and the other providers' keys
+    # live only in that backup now. Say so plainly, or the user
+    # never learns the other keys need saving again.
+    damaged_note = ""
+    if backup is not None:
+        damaged_note = (
+            "Your saved keys file was damaged, so it was kept "
+            f"as a backup ({backup.name}). The other providers' "
+            "keys were in that file, so save them again."
+        )
     if _as_json(args):
         # R52: the structured form — the provider and the fact it
         # saved, never the key itself.
-        _print_json({"provider": provider, "saved": True})
+        doc = {"provider": provider, "saved": True}
+        if backup is not None:
+            doc["keys_file_backup"] = str(backup)
+            doc["note"] = damaged_note
+        _print_json(doc)
         return 0
     print(f"Saved the {display} key.")
+    if damaged_note:
+        print(damaged_note)
     return 0
 
 
@@ -2581,22 +2671,33 @@ def cmd_howto(args) -> int:
 
     topic = (args.topic or "").strip()
     if not topic:
+        if _as_json(args):
+            # v0.37.0 (N44): the structured form: the topic list.
+            _print_json({"topics": topic_titles()})
+            return 0
         print("How to Use topics:")
         for title in topic_titles():
             print(f"  {title}")
         print("Read one with: stella howto <topic>")
         return 0
+    title = topic
     body = topic_text(topic)
     if body is None:
-        for title in topic_titles():
-            if title.lower() == topic.lower():
-                body = topic_text(title)
+        for candidate in topic_titles():
+            if candidate.lower() == topic.lower():
+                title = candidate
+                body = topic_text(candidate)
                 break
     if body is None:
         raise StellaError(
             f"no How to Use topic called {topic!r}. Run stella "
             "howto to list the topics."
         )
+    if _as_json(args):
+        # v0.37.0 (N44): the structured form: one topic, named
+        # by its real title, with its text.
+        _print_json({"topic": title, "text": body})
+        return 0
     print(body)
     return 0
 

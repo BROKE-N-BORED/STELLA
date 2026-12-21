@@ -1,5 +1,83 @@
 # Changelog
 
+## v0.37.0 — 2026-11-21
+
+The last of the P2 fixes from the full-product review of
+v0.34.0: eighteen more problems where Stella could call
+something ready that was not, drop something of yours
+without a word, or end in wording only a programmer would
+write.
+
+- Stella no longer calls weights "ready" when a weights
+  file is only a link to a download that never finished, or
+  when part of the download is still sitting unfinished in
+  the cache. It says the download is only partly there.
+- A weights folder on your own disk, set as a profile's
+  base, is now read as what it is. It used to be treated as
+  a Hugging Face name and reported as a repo that does not
+  exist.
+- Cloning a profile now carries its report cards and its
+  profile notes (including the rotated backup) into the
+  clone, the same things cloning a project already carried.
+- If a chat model has been removed by its provider, chat
+  now ends in plain words saying so and where to pick
+  another, instead of the provider's raw error. The same
+  goes for a model Ollama no longer has.
+- The "model list may be out of date" warning now shows in
+  the chat window and in the command-line chat too, not
+  only in Settings.
+- When something unexpected goes wrong in chat, you see a
+  plain sentence about what failed. The raw error text,
+  which can carry file paths and key-shaped strings, is
+  never shown.
+- Saving a key when the saved keys file is damaged no
+  longer silently drops the other providers' keys: the
+  damaged file is kept as a backup, and Stella tells you
+  the other keys were in it and need saving again. The
+  Settings window says the same on the provider's row.
+- The command line's --json promise and its behaviour now
+  agree: howto, delete-checkpoint, prune-checkpoints,
+  sleep-delete and sleep-prune answer in JSON like the
+  other commands, instead of refusing with a reason that
+  was not true for them.
+- A failed train --dry-run --json now prints the JSON
+  error document on the output, like its sibling commands,
+  instead of only a line on the error stream.
+- prune-checkpoints and delete-checkpoint now check that
+  the profile and project exist first, and say so plainly
+  when they do not, instead of reporting success for
+  nothing or blaming the checkpoint.
+- The command line calls the Ollama step by the window's
+  name: "Put it in Ollama", with the same success sentence
+  the window shows.
+- Making a project now checks its dataset file at creation
+  time and refuses, in plain words, if the file is missing
+  or damaged, instead of accepting it and failing later at
+  train time.
+- Every installer and doctor retry message now names the
+  double-click you actually used first (Install Stella, or
+  Install Stella Training), with the terminal form second
+  for anyone who prefers it. The README's training install
+  section leads with the double-click too.
+- The training install no longer starts with minutes of
+  silence: it says it is listing the packages and checks
+  the network first, so no connection fails fast with what
+  to do, instead of after a long wait.
+- The README now names the buttons that exist (there is no
+  "Start training" button), stops teaching role assignment
+  by hand (Stella works the role out from the model), and
+  its version record covers everything from v0.25.0 to
+  this release, report cards, the live lookup, and Put it
+  in Ollama included.
+- The profile window's help for the Ollama tag no longer
+  says the refusal probe uses it. It does not; the help
+  now matches the guide and the code.
+- How to Use's Bridge topic now explains the live Hugging
+  Face search and the warning you get when a profile's set
+  repo does not match the repo Stella knows for its model,
+  including the two choices it offers and that keeping
+  your repo is remembered.
+
 ## v0.36.0 — 2026-11-21
 
 The second half of the fixes from the full-product review of

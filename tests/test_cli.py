@@ -170,8 +170,12 @@ def test_cli_projects_flow(home):
     run_cli(home, "create-profile", "p1", "--tag", "x:1b")
     res = run_cli(home, "projects", "p1")
     assert "No projects" in res.stdout
+    # v0.37.0 (N48): create-project now refuses a dataset file
+    # that does not exist, so the flow names the bundled sample
+    # dataset, which resolves. The flow's point (create with
+    # --dataset, then list) is unchanged.
     res = run_cli(home, "create-project", "p1", "proj",
-                  "--dataset", "data.jsonl")
+                  "--dataset", "sample-tool-calls.jsonl")
     assert res.returncode == 0
     res = run_cli(home, "projects", "p1")
     assert "proj" in res.stdout
@@ -1308,7 +1312,14 @@ def test_cli_train_preflight_refuses_malformed_dataset(
     )
     bad = tmp_path / "bad.jsonl"
     bad.write_text('{"prompt": "a", "completion": "b"}\nnot json\n')
-    _setup_train_project(home, dataset_ref=str(bad))
+    # v0.37.0 (N48): create-project refuses a damaged dataset at
+    # creation now, so the project is made with the sample and
+    # then pointed at the bad file, the way a dataset goes bad
+    # in real life (edited after the project was made). The
+    # train pre-flight below is still what is under test.
+    _setup_train_project(home)
+    run_cli(home, "update-project", "p1", "proj",
+            "--dataset", str(bad))
     code = cli_mod.main(["train", "p1", "proj"])
     assert code == 1
     assert "dataset line 2" in capsys.readouterr().err
@@ -2094,7 +2105,8 @@ def test_cli_export_gguf_create_runs_ollama_create(
     assert code == 0
     out = capsys.readouterr().out
     assert "ollama create p1-proj" in out  # still printed
-    assert "Created in Ollama as p1-proj." in out
+    # v0.37.0 (N47): the CLI says it the way the window does.
+    assert "p1-proj is in Ollama now." in out
     assert seen == [("p1-proj", str(modelfile))]
 
 

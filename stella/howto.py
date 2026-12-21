@@ -115,6 +115,22 @@ You rarely need to run it by hand: when you press Download
 model on a profile picked from Ollama, Stella offers the
 Hugging Face repo it found and downloads it when you say yes.
 
+For a model Bridge has never seen, Stella searches Hugging
+Face itself. It checks that a repo it finds really holds
+training files for that model, then offers it the same way:
+you just say yes or no, and nothing is set until you do. If
+Hugging Face cannot be reached, Stella says so and asks you
+to try again, instead of saying nothing was found.
+
+Sometimes the repo already set on a profile is a real repo,
+but the wrong one for that model. Then Download warns you,
+names both repos, and offers two buttons: "Use the usual
+repo instead" swaps in the repo Stella expects for the
+model, and "Keep the one set" downloads the one that is set.
+Keeping is a real choice, not a mistake: if the set repo is
+the one you meant, pick Keep, and Stella remembers the
+choice and does not warn about that repo again.
+
 It also runs from the command line: stella bridge followed by
 the tag. The answer is a short report: the Hugging Face repo
 when Bridge is sure, or its best guess with how sure it is,
@@ -123,7 +139,9 @@ plus what to check when it cannot tell.
 Honest limits: Bridge matches by name, so it can guess wrong
 for a tag it has never seen, and it cannot help with a model
 that was made by hand in Ollama and never came from Hugging
-Face. When it is unsure, it says so instead of guessing
+Face. A model with no training files on Hugging Face at all
+still ends at setting the repo by hand in the profile window.
+When it is unsure, it says so instead of guessing
 quietly.""",
     ),
     (

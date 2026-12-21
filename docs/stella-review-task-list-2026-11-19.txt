@@ -1,5 +1,5 @@
 STELLA REVIEW TASK LIST - 2026-11-19 (v0.34.0)
-Status: 37 done, 46 open. N1 to N18 were finished in v0.35.0; N19 to N37 were finished in v0.36.0; the rest are still open.
+Status: 55 done, 28 open. N1 to N18 were finished in v0.35.0; N19 to N37 were finished in v0.36.0; N38 to N55 were finished in v0.37.0; the rest are still open.
 From the full-product review of Stella v0.34.0: 85 findings (0 P0, 18 P1, 37 P2, 30 P3) merged into 83 tasks (18 P1, 37 P2, 28 P3). Full details: docs/stella-review-task-list-2026-11-19.md and docs/review-2026-11-19.md
 
 P1:
@@ -42,24 +42,24 @@ N34. The mismatch guard only runs at download time — never before training on 
 N35. The built-in strengths table says LFM3 is good at reading long documents; Stella's own OST measurement scored it 0% at exactly that — DONE in v0.36.0
 N36. The Hub lookup reports 'nothing found' when Hugging Face actually failed mid-search, instead of 'couldn't reach it, try again' — DONE in v0.36.0
 N37. The Hub lookup's 'offerable' check passes a repo whose real weights are a GGUF file (a small tokenizer.safetensors is enough) — DONE in v0.36.0
-N38. Provision calls weights 'ready' when a weights file is a dangling symlink to a download that never finished
-N39. A local weights folder set as the base is treated as a Hugging Face repo id and reported missing, with a dead-end 'repo does not exist' message
-N40. Cloning a profile silently drops its report cards and its profile notes, and nothing anywhere says so
-N41. A chat model that has been removed (HTTP 404) dead-ends in raw provider wording, and the stale-list warning only ever shows in Settings, never in chat or the CLI
-N42. Unexpected chat errors are shown to the user with the raw exception text, unscrubbed (paths, URLs, even key-shaped strings)
-N43. Saving a key over a damaged providers.json silently drops the other providers' keys from the live file, and nobody tells the user
-N44. The CLI help promises --json works everywhere except 7 named commands, but 5 more refuse it — with a reason that is not true for them — and two already contain finished, unreachable --json code
-N45. train --dry-run --json failures print no JSON at all, while the same failure in sibling commands prints the JSON error document
-N46. prune-checkpoints reports cheerful success (exit 0) for a profile or project that does not exist; delete-checkpoint blames the checkpoint instead
-N47. The CLI never got v0.34.0's 'Put it in Ollama' name — it still says 'Create the Ollama model' and 'Created in Ollama as', so the action has two names
-N48. create-project accepts a dataset file that does not exist and reports plain success; the dead path only fails later, at train time
-N49. Every installer and doctor retry message says 'run bash install.sh again' — even inside the double-click windows, where the user cannot type it and the icon they used is never named
-N50. The training install's first step is minutes of silence — no progress line and no network check before the slow package-listing step
-N51. The README's LFM3 proof run tells the user to press a 'Start training' button that does not exist
-N52. The README's version and feature record stops at v0.24.0 — report cards, the live lookup, and Put it in Ollama are nowhere in it
-N53. The README proof run still teaches assigning a role by hand (--role fast), which v0.31.0 abolished
-N54. The profile window's own help says the Ollama tag is 'used for dreaming and the refusal probe'; the guide and the code say the probe does not use it
-N55. How to Use never mentions the mismatch warning, and its Bridge topic describes only the old curated lookup — the live Hugging Face search is missing from the topic that should explain it
+N38. Provision calls weights 'ready' when a weights file is a dangling symlink to a download that never finished — DONE in v0.37.0
+N39. A local weights folder set as the base is treated as a Hugging Face repo id and reported missing, with a dead-end 'repo does not exist' message — DONE in v0.37.0
+N40. Cloning a profile silently drops its report cards and its profile notes, and nothing anywhere says so — DONE in v0.37.0
+N41. A chat model that has been removed (HTTP 404) dead-ends in raw provider wording, and the stale-list warning only ever shows in Settings, never in chat or the CLI — DONE in v0.37.0
+N42. Unexpected chat errors are shown to the user with the raw exception text, unscrubbed (paths, URLs, even key-shaped strings) — DONE in v0.37.0
+N43. Saving a key over a damaged providers.json silently drops the other providers' keys from the live file, and nobody tells the user — DONE in v0.37.0
+N44. The CLI help promises --json works everywhere except 7 named commands, but 5 more refuse it — with a reason that is not true for them — and two already contain finished, unreachable --json code — DONE in v0.37.0
+N45. train --dry-run --json failures print no JSON at all, while the same failure in sibling commands prints the JSON error document — DONE in v0.37.0
+N46. prune-checkpoints reports cheerful success (exit 0) for a profile or project that does not exist; delete-checkpoint blames the checkpoint instead — DONE in v0.37.0
+N47. The CLI never got v0.34.0's 'Put it in Ollama' name — it still says 'Create the Ollama model' and 'Created in Ollama as', so the action has two names — DONE in v0.37.0
+N48. create-project accepts a dataset file that does not exist and reports plain success; the dead path only fails later, at train time — DONE in v0.37.0
+N49. Every installer and doctor retry message says 'run bash install.sh again' — even inside the double-click windows, where the user cannot type it and the icon they used is never named — DONE in v0.37.0
+N50. The training install's first step is minutes of silence — no progress line and no network check before the slow package-listing step — DONE in v0.37.0
+N51. The README's LFM3 proof run tells the user to press a 'Start training' button that does not exist — DONE in v0.37.0
+N52. The README's version and feature record stops at v0.24.0 — report cards, the live lookup, and Put it in Ollama are nowhere in it — DONE in v0.37.0
+N53. The README proof run still teaches assigning a role by hand (--role fast), which v0.31.0 abolished — DONE in v0.37.0
+N54. The profile window's own help says the Ollama tag is 'used for dreaming and the refusal probe'; the guide and the code say the probe does not use it — DONE in v0.37.0
+N55. How to Use never mentions the mismatch warning, and its Bridge topic describes only the old curated lookup — the live Hugging Face search is missing from the topic that should explain it — DONE in v0.37.0
 
 P3:
 N56. After a Hub lookup ends, the status bar still says 'Looking on Hugging Face...' while the activity light already says Idle

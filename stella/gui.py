@@ -1852,7 +1852,8 @@ class ProfileWindow(QDialog):
             "",
             _help_label(
                 "The model as Ollama knows it on this PC. "
-                "Used for dreaming and the refusal probe."
+                "Used for dreaming. The refusal probe does not "
+                "use it."
             ),
         )
         details_form.addRow("Hugging Face repo", self.base_edit)
@@ -3695,7 +3696,7 @@ class SettingsWindow(QDialog):
             return
         try:
             if pid == "custom":
-                save_key(
+                backup = save_key(
                     self._main.store.home,
                     pid,
                     key,
@@ -3703,12 +3704,24 @@ class SettingsWindow(QDialog):
                     model=self._custom_model.text(),
                 )
             else:
-                save_key(self._main.store.home, pid, key)
+                backup = save_key(self._main.store.home, pid, key)
         except StellaError as exc:
             status.setText(f"That did not save: {exc}")
             return
         self._key_fields[pid].clear()
-        status.setText("Saved.")
+        # v0.37.0 (N43): saving over a damaged keys file kept the
+        # damaged file as a backup, and the other providers' keys
+        # live only in that backup now. Say so here, where the
+        # save happened, not just in the file's fine print.
+        if backup is not None:
+            status.setText(
+                "Saved. Your saved keys file was damaged, so it "
+                f"was kept as a backup ({backup.name}). The other "
+                "providers' keys were in that file, so save them "
+                "again."
+            )
+        else:
+            status.setText("Saved.")
         # R105: saving a key replaced the damaged file (backed up
         # first by save_key), so the notice no longer applies.
         self._corrupt_label.setVisible(False)
@@ -4136,6 +4149,12 @@ class ChatWindow(QDialog):
             "you the plan first, then run the whole thing when you "
             "say go ahead.",
         )
+        # v0.37.0 (N41): the stale-list notes (R51) show here too.
+        # They used to appear only in Settings, so a cloud model
+        # that had been removed surfaced in chat as an unexplained
+        # failure instead of a warning the list may be old.
+        for note in stale_list_notes():
+            self._append("Stella", note)
         if not self._main.chat_model:
             self._ask_for_model()
 

@@ -401,8 +401,10 @@ def fetch_wheels(
             )
         except WheelFetchError as exc:
             _print(
-                f"stella: {exc}. Run bash install-training.sh again "
-                "to pick up where it stopped."
+                f"stella: {exc}. Double-click Install Stella "
+                "Training in the Stella folder again to pick up "
+                "where it stopped, or run bash "
+                "install-training.sh again from a terminal."
             )
             return 1
     _print("All training wheels are downloaded.")

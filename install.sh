@@ -57,7 +57,7 @@ if [ -n "$AVAIL_KB" ] && [ "$AVAIL_KB" -lt "$MIN_FREE_KB" ]; then
   HAVE_MB="$((AVAIL_KB / 1024))"
   echo "ERROR: not enough free disk space to install Stella." >&2
   echo "Stella needs about ${NEED_MB} MB free; this disk has about ${HAVE_MB} MB." >&2
-  echo "Free some space and run bash install.sh again." >&2
+  echo "Free some space, then double-click Install Stella in this folder again, or run bash install.sh again from a terminal." >&2
   exit 1
 fi
 
@@ -72,7 +72,7 @@ VENV_PREEXISTED=0
 if [ ! -x "$DIR/.venv/bin/python" ]; then
   if ! python3 -c "import venv, ensurepip" 2>/dev/null; then
     echo "ERROR: python3-venv is missing. Run: sudo apt install python3-venv" >&2
-    echo "Then run bash install.sh again." >&2
+    echo "Then double-click Install Stella in this folder again, or run bash install.sh again from a terminal." >&2
     exit 1
   fi
   VENV_ERR="$(mktemp)"
@@ -85,10 +85,10 @@ if [ ! -x "$DIR/.venv/bin/python" ]; then
     rm -f "$VENV_ERR"
     if [ "$VENV_PREEXISTED" -eq 1 ]; then
       echo "Something is already at $DIR/.venv. If it is a broken" >&2
-      echo "leftover, remove it (rm -rf $DIR/.venv) and run" >&2
-      echo "bash install.sh again." >&2
+      echo "leftover, remove it (rm -rf $DIR/.venv), then" >&2
+      echo "double-click Install Stella in this folder again, or run bash install.sh again." >&2
     else
-      echo "Fix that and run bash install.sh again." >&2
+      echo "Fix that, then double-click Install Stella in this folder again, or run bash install.sh again from a terminal." >&2
     fi
     exit 1
   fi
@@ -117,7 +117,7 @@ except Exception:
     sys.exit(1)
 " "$NET_CHECK_URL" 2>/dev/null; then
     echo "ERROR: no network connection. Stella downloads PySide6" >&2
-    echo "from the internet, so connect and run bash install.sh again." >&2
+    echo "from the internet, so connect, then double-click Install Stella in this folder again, or run bash install.sh again from a terminal." >&2
     exit 1
   fi
 fi
@@ -134,7 +134,7 @@ pip_install() { # $1 = step label; rest = pip arguments
   echo "$label ... this can take a few minutes on a slow connection."
   if ! "$DIR/.venv/bin/python" -m pip install --quiet --timeout 120 --retries 10 "$@"; then
     echo "ERROR: $label failed. Check your connection and disk space," >&2
-    echo "then run bash install.sh again." >&2
+    echo "then double-click Install Stella in this folder again, or run bash install.sh again from a terminal." >&2
     exit 1
   fi
 }
@@ -156,9 +156,9 @@ if ! QT_QPA_PLATFORM=offscreen "$DIR/.venv/bin/python" -c "from PySide6.QtWidget
   # library, the generic line stands.
   if QT_ADVICE="$("$DIR/.venv/bin/python" -m stella.doctor explain "$QT_ERR" 2>/dev/null)"; then
     echo "$QT_ADVICE" >&2
-    echo "Then run bash install.sh again." >&2
+    echo "Then double-click Install Stella in this folder again, or run bash install.sh again from a terminal." >&2
   else
-    echo "If it names a missing library, install it and run bash install.sh again." >&2
+    echo "If it names a missing library, install it, then double-click Install Stella in this folder again, or run bash install.sh again from a terminal." >&2
   fi
   rm -f "$QT_ERR"
   exit 1

@@ -654,6 +654,14 @@ def chat_stream(
             detail = json.loads(exc.read().decode("utf-8")).get("error", "")
         except (ValueError, OSError):
             pass
+        # v0.37.0 (N41): a model that is not there any more ends
+        # in plain words, not the server's own error text.
+        if exc.code == 404 or "not found" in str(detail).lower():
+            raise OllamaError(
+                f"Ollama does not have a model called {model!r}. "
+                "It may have been removed. Pick another model "
+                "and try again."
+            ) from exc
         raise OllamaError(
             f"Ollama said no ({exc.code})"
             + (f": {detail}" if detail else "")
@@ -705,6 +713,14 @@ def chat(
             detail = json.loads(exc.read().decode("utf-8")).get("error", "")
         except (ValueError, OSError):
             pass
+        # v0.37.0 (N41): a model that is not there any more ends
+        # in plain words, not the server's own error text.
+        if exc.code == 404 or "not found" in str(detail).lower():
+            raise OllamaError(
+                f"Ollama does not have a model called {model!r}. "
+                "It may have been removed. Pick another model "
+                "and try again."
+            ) from exc
         raise OllamaError(
             f"Ollama said no ({exc.code})"
             + (f": {detail}" if detail else "")

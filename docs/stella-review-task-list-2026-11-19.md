@@ -1,6 +1,6 @@
 # Stella review task list — 2026-11-19 (v0.34.0)
 
-Status: 37 DONE (N1-N18 in v0.35.0, N19-N37 in v0.36.0), 46 OPEN. This list comes from the full-product review of Stella v0.34.0 (commit 64269ca8). The full report is in docs/review-2026-11-19.md.
+Status: 55 DONE (N1-N18 in v0.35.0, N19-N37 in v0.36.0, N38-N55 in v0.37.0), 28 OPEN. This list comes from the full-product review of Stella v0.34.0 (commit 64269ca8). The full report is in docs/review-2026-11-19.md.
 
 The review produced 85 findings (0 P0, 18 P1, 37 P2, 30 P3). Two pairs of findings were merged into single tasks because they share one fix (chat repo-confirm: CH-F1 + CH-F8; base-name size fallbacks: NW-F3 + NW-F13), giving 83 tasks: 18 P1, 37 P2, 28 P3. Every finding is covered by exactly one task.
 
@@ -345,12 +345,16 @@ Each task gives: the title, the priority, what is wrong and why it matters, and 
 
 ### N38. Provision calls weights 'ready' when a weights file is a dangling symlink to a download that never finished
 
+**Status:** DONE in v0.37.0.
+
 - **Priority:** P2
 - **Source finding(s):** NW-F8 (audit-newcode.md)
 - **What and why:** weights_status tests the config with .exists() but the weights with a bare glob list — a snapshot symlink whose blob download never finished still counts as weights present. Training then starts against a snapshot with missing bytes and fails deep inside the run instead of at the honest 'not downloaded' step. Fix: require the globbed weights files to exist (following the symlink) — and ideally that no .incomplete blob remains for the repo — before reporting 'ready'.
 - **Evidence:** stella/provision.py:133-141; newcode probe2 section J (dangling-symlink snapshot -> {'state': 'ready'}). Audit: audit-newcode.md NW-F8.
 
 ### N39. A local weights folder set as the base is treated as a Hugging Face repo id and reported missing, with a dead-end 'repo does not exist' message
+
+**Status:** DONE in v0.37.0.
 
 - **Priority:** P2
 - **Source finding(s):** NW-F9 (audit-newcode.md)
@@ -359,12 +363,16 @@ Each task gives: the title, the priority, what is wrong and why it matters, and 
 
 ### N40. Cloning a profile silently drops its report cards and its profile notes, and nothing anywhere says so
 
+**Status:** DONE in v0.37.0.
+
 - **Priority:** P2
 - **Source finding(s):** NW-F10 (audit-newcode.md)
 - **What and why:** clone_profile builds the clone fresh and optionally clones projects; it never copies the report-cards folder or the profile notes. The clone's docstring and every user-visible text checked (guide, window) say nothing about this, so a user who clones to preserve a profile loses the attached evidence without a word. Import, by contrast, deliberately restores cards — which makes the clone gap an inconsistency, not a policy. Fix: copy report cards and profile notes on clone like import does for a new profile, or state the drop in the clone dialog.
 - **Evidence:** stella/model.py:1049-1120; newcode probe2 section I (clone cards [], notes ''). Audit: audit-newcode.md NW-F10.
 
 ### N41. A chat model that has been removed (HTTP 404) dead-ends in raw provider wording, and the stale-list warning only ever shows in Settings, never in chat or the CLI
+
+**Status:** DONE in v0.37.0.
 
 - **Priority:** P2
 - **Source finding(s):** CH-F4 (audit-chat.md)
@@ -373,12 +381,16 @@ Each task gives: the title, the priority, what is wrong and why it matters, and 
 
 ### N42. Unexpected chat errors are shown to the user with the raw exception text, unscrubbed (paths, URLs, even key-shaped strings)
 
+**Status:** DONE in v0.37.0.
+
 - **Priority:** P2
 - **Source finding(s):** CH-F5 (audit-chat.md)
 - **What and why:** The catch-alls in the chat reply path and the tool-call path format the raw exception straight into the user-visible reply. Neither passes through the debug-log scrubber, so any un-curated exception (a library error carrying a file path, a URL, or a key-shaped string a user pasted) is echoed into the chat in raw form — against both the plain-words rule and the spirit of the secrets rule. The curated error types are plain; this is the un-curated tail that is not. Probed: a chat function raising a RuntimeError containing a key-shaped token and a home path produced a reply containing the whole string. Fix: scrub catch-all exception text with the existing scrubber, or replace it with a fixed plain sentence and log the detail scrubbed.
 - **Evidence:** stella/chat_agent.py:890 and :969-971; chat probe P15. Audit: audit-chat.md CH-F5.
 
 ### N43. Saving a key over a damaged providers.json silently drops the other providers' keys from the live file, and nobody tells the user
+
+**Status:** DONE in v0.37.0.
 
 - **Priority:** P2
 - **Source finding(s):** CH-F6 (audit-chat.md)
@@ -387,12 +399,16 @@ Each task gives: the title, the priority, what is wrong and why it matters, and 
 
 ### N44. The CLI help promises --json works everywhere except 7 named commands, but 5 more refuse it — with a reason that is not true for them — and two already contain finished, unreachable --json code
 
+**Status:** DONE in v0.37.0.
+
 - **Priority:** P2
 - **Source finding(s):** CL-F2 (audit-cli.md)
 - **What and why:** The top help, every subcommand's --json help text, and the module docstring all say --json works everywhere except train, sleep, distill, export-gguf, requant, pull-weights, and chat. In fact howto, delete-checkpoint, prune-checkpoints, sleep-delete, and sleep-prune also refuse it — and the refusal claims 'it prints progress lines as it runs', which is true of none of them; they are instant commands with an obvious single result. Two of them (delete-checkpoint, prune-checkpoints) already contain finished --json output branches that the gate makes unreachable — dead code proving the support was built and then walled off. Fix: add the five to the JSON command set (two need no new code), or at minimum correct the help list and give instant commands a truthful refusal reason.
 - **Evidence:** stella/cli.py:174-210 (JSON_COMMANDS), :3636 (gate); CLI evidence 00-top-help.txt, 02-readonly.txt, 04-flags-confirms.txt. Audit: audit-cli.md CL-F2.
 
 ### N45. train --dry-run --json failures print no JSON at all, while the same failure in sibling commands prints the JSON error document
+
+**Status:** DONE in v0.37.0.
 
 - **Priority:** P2
 - **Source finding(s):** CL-F3 (audit-cli.md)
@@ -401,12 +417,16 @@ Each task gives: the title, the priority, what is wrong and why it matters, and 
 
 ### N46. prune-checkpoints reports cheerful success (exit 0) for a profile or project that does not exist; delete-checkpoint blames the checkpoint instead
 
+**Status:** DONE in v0.37.0.
+
 - **Priority:** P2
 - **Source finding(s):** CL-F4 (audit-cli.md)
 - **What and why:** The checkpoint commands never check that the profile or project exists — they only list checkpoint folders, and an empty list reads as 'nothing to do'. A typo'd name gets a false success from prune ('has 0 checkpoints; keeping 3 deletes nothing', exit 0) and a wrong diagnosis from delete-checkpoint ('no checkpoint step-5'), while every sibling command names the missing profile/project and exits 1. Seen live too: after a profile was deleted to the trash, prune still exited 0 while sleep-delete correctly said 'no profile named demo'. Fix: resolve the profile/project at the top of both commands, like the siblings do.
 - **Evidence:** CLI evidence 06-confirms2.txt and 04-flags-confirms.txt. Audit: audit-cli.md CL-F4.
 
 ### N47. The CLI never got v0.34.0's 'Put it in Ollama' name — it still says 'Create the Ollama model' and 'Created in Ollama as', so the action has two names
+
+**Status:** DONE in v0.37.0.
 
 - **Priority:** P2
 - **Source finding(s):** CL-F5 (audit-cli.md)
@@ -415,12 +435,16 @@ Each task gives: the title, the priority, what is wrong and why it matters, and 
 
 ### N48. create-project accepts a dataset file that does not exist and reports plain success; the dead path only fails later, at train time
 
+**Status:** DONE in v0.37.0.
+
 - **Priority:** P2
 - **Source finding(s):** CL-F6 (audit-cli.md)
 - **What and why:** create-project with --dataset /nonexistent.jsonl exits 0 with 'Created project', and show-project then lists the dead path as the project's dataset. The failure only surfaces later, at train or sleep time ('dataset not found'). The CLI already owns the exact check — train's pre-flight runs it and refuses with the path named — but create-project never calls it, so a typo'd path creates a project that can never train while the output says everything is fine. (The check must use the same resolver train uses, since a bare bundled name resolves through Stella's data folders.) Fix: run the dataset health check at create time and refuse, or at minimum warn in plain words, when the dataset resolves to missing or invalid.
 - **Evidence:** stella/cli.py:1900 (cmd_create_project); CLI evidence 03-flows.txt. Audit: audit-cli.md CL-F6.
 
 ### N49. Every installer and doctor retry message says 'run bash install.sh again' — even inside the double-click windows, where the user cannot type it and the icon they used is never named
+
+**Status:** DONE in v0.37.0.
 
 - **Priority:** P2
 - **Source finding(s):** IN-F3 (audit-installer.md)
@@ -429,12 +453,16 @@ Each task gives: the title, the priority, what is wrong and why it matters, and 
 
 ### N50. The training install's first step is minutes of silence — no progress line and no network check before the slow package-listing step
 
+**Status:** DONE in v0.37.0.
+
 - **Priority:** P2
 - **Source finding(s):** IN-F4 (audit-installer.md)
 - **What and why:** install-training.sh goes straight from its two header lines into the pip dry-run that lists the wheels. That resolve is slow even on a healthy connection — the script's own comment admits re-resolving takes 'two silent minutes' — and with no network it retries in silence far longer. The base installer learned this lesson in the earlier review (a network pre-check plus a 'this can take a few minutes' line before every pip step); the training installer has neither before this step. A user double-clicking the training icon sees a motionless window and can reasonably conclude it is stuck and close it mid-resolve. Proven in scratch: with a dead proxy, only the two header lines printed for over 4.5 minutes. Fix: print a 'Listing the training packages… this can take a few minutes' line (and reuse the network pre-check) before the resolve.
 - **Evidence:** install-training.sh:93 and the comment at :67-69; contrast install.sh:110-147; scratch log scratch/inst/train_fail.log. Audit: audit-installer.md IN-F4.
 
 ### N51. The README's LFM3 proof run tells the user to press a 'Start training' button that does not exist
+
+**Status:** DONE in v0.37.0.
 
 - **Priority:** P2
 - **Source finding(s):** DC-F2 (audit-docs.md)
@@ -443,12 +471,16 @@ Each task gives: the title, the priority, what is wrong and why it matters, and 
 
 ### N52. The README's version and feature record stops at v0.24.0 — report cards, the live lookup, and Put it in Ollama are nowhere in it
 
+**Status:** DONE in v0.37.0.
+
 - **Priority:** P2
 - **Source finding(s):** DC-F3 (audit-docs.md)
 - **What and why:** The README Status list ends with the v0.24.0 bullet. There is no v0.25.0–v0.34.0 entry, and the body never mentions report cards, the live Hugging Face lookup, the simple profile window's strengths, or the Put it in Ollama button (grep: 'report card' 0 hits, 'Put it in Ollama' 0 hits). The README is the front door of a release; a reader gets a feature picture ten versions old, and its GGUF section still presents the typed ollama create command as the way a model gets into Ollama. Fix: add the v0.25.0–v0.34.0 bullets (or point the Status list at the CHANGELOG) and name Put it in Ollama in the GGUF/proof-run steps.
 - **Evidence:** README.md Status bullets end ~line 133; README.md:509 (typed create as step 8); CHANGELOG.md:3-183 carries the missing record; button at stella/gui.py:10852. Audit: audit-docs.md DC-F3.
 
 ### N53. The README proof run still teaches assigning a role by hand (--role fast), which v0.31.0 abolished
+
+**Status:** DONE in v0.37.0.
 
 - **Priority:** P2
 - **Source finding(s):** DC-F4 (audit-docs.md)
@@ -457,12 +489,16 @@ Each task gives: the title, the priority, what is wrong and why it matters, and 
 
 ### N54. The profile window's own help says the Ollama tag is 'used for dreaming and the refusal probe'; the guide and the code say the probe does not use it
 
+**Status:** DONE in v0.37.0.
+
 - **Priority:** P2
 - **Source finding(s):** DC-F5 (audit-docs.md)
 - **What and why:** The help line under 'Ollama tag' in the profile window's Details flap says the tag is 'Used for dreaming and the refusal probe.' The How to Use Profiles topic says the opposite: 'Used for dreaming… The refusal probe does not use it.' The code backs the guide: probe.py has zero ollama_tag references; the tag is read for dreaming in sleep.py. Two user-visible texts in the same product state opposite facts about the same field. Fix: drop 'and the refusal probe' from the profile window's tag help line.
 - **Evidence:** stella/gui.py profile Details help (~1845); stella/howto.py:153-155; grep -c ollama_tag stella/probe.py = 0; stella/sleep.py:868. Audit: audit-docs.md DC-F5.
 
 ### N55. How to Use never mentions the mismatch warning, and its Bridge topic describes only the old curated lookup — the live Hugging Face search is missing from the topic that should explain it
+
+**Status:** DONE in v0.37.0.
 
 - **Priority:** P2
 - **Source finding(s):** DC-F6 (audit-docs.md)

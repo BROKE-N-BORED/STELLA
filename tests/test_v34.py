@@ -42,12 +42,12 @@ def _run_cli(home, *args):
 # -- Version --------------------------------------------------------
 
 
-def test_version_is_0_36_0(home):
-    """The version is 0.36.0 everywhere the CLI reports it."""
-    assert STELLA_VERSION == "0.36.0"
+def test_version_is_0_37_0(home):
+    """The version is 0.37.0 everywhere the CLI reports it."""
+    assert STELLA_VERSION == "0.37.0"
     res = _run_cli(home, "--version")
     assert res.returncode == 0
-    assert "0.36.0" in res.stdout
+    assert "0.37.0" in res.stdout
 
 
 @pytest.fixture()
@@ -73,8 +73,8 @@ def window(qapp, seeded, settings):
 
 
 def test_window_title_carries_version(window):
-    """The window title carries STELLA 0.36.0."""
-    assert "0.36.0" in window.windowTitle()
+    """The window title carries STELLA 0.37.0."""
+    assert "0.37.0" in window.windowTitle()
 
 
 # -- name_taken: the replace check -----------------------------------
@@ -451,7 +451,8 @@ def test_cli_create_yes_flag_replaces_without_asking(
     )
     assert code == 0
     assert seen == [("p1-proj", str(modelfile))]
-    assert "Created in Ollama as p1-proj." in capsys.readouterr().out
+    # v0.37.0 (N47): the CLI says it the way the window does.
+    assert "p1-proj is in Ollama now." in capsys.readouterr().out
 
 
 def test_cli_create_yes_answer_replaces(

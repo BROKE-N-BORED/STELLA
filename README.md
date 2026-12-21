@@ -239,6 +239,110 @@ job, export it as a usable package.
   ETA; tool errors arrive in plain words; and the doctor names the
   system package a missing library needs. Full record:
   docs/stella-ost-improvement-list-2026-11-15.md.
+- v0.25.0 review fixes, P1 batch (2026-11-17): the New Profile
+  dialog picks no model by itself; the trash has a Restore
+  button; sleep adapters export to GGUF; the refusal-probe gate
+  is enforced at export; vision models refuse export and
+  requant in plain words; the Groq and Gemini model lists are
+  current; and training installs with one click (the Install
+  training button, or the Install Stella Training icon), no
+  terminal.
+- v0.26.0 review fixes, P2 batch (2026-11-17): the dry run
+  counts dataset RAM too; resume refuses a changed dataset; a
+  crashed run is reconciled on startup instead of showing
+  "training" forever; export and requant have disk guards; and
+  the cloud model lists carry check dates with a staleness
+  warning in Settings.
+- v0.27.0 review fixes, P2 batch (2026-11-17): `--json` is
+  honoured or plainly refused on every CLI command; keys are
+  saved, listed, and removed from the CLI without ever being
+  shown; training wheels download with resume; sleep cycles
+  can be deleted and pruned; and the desktop training icon
+  works.
+- v0.28.0 review fixes, P3 batch (2026-11-18): out-of-memory
+  says so in plain words; orphan checkpoints are reaped; the
+  CLI asks before deleting; the trash shows sizes and clears
+  old items; one shortcuts registry drives the Shortcuts
+  topic; and cloud models appear as buttons in the chat
+  window.
+- v0.29.0 review fixes, last P3 batch (2026-11-18, closes the
+  2026-11-15 review list): cloud chat streams and shows its
+  token count; a damaged keys file says so and offers a reset
+  with a backup; five new CLI commands (mark-ready, notes,
+  probe-results, howto, debug-report); and the doctor runs by
+  double-clicking Repair Stella.
+- v0.30.0 the bridge offer (2026-11-18): every "no repo" wall
+  (Download, the train and sleep checks, Set the model
+  source) offers the Hugging Face repo Stella found for the
+  model, and downloads it when you say yes, in the window and
+  in chat. A mismatch guard warns when the repo set on a
+  profile belongs to a different model. The training wheel
+  filename bug that broke the local-wheel install is fixed.
+- v0.31.0 the simple profile window (2026-11-18): the profile
+  window opens on the model's name, what it does, what it is
+  good and not good at, one button for its training files,
+  and its projects; the technical details live behind one
+  flap. Nobody assigns roles any more: Stella works the role
+  out from the model, and says "Not measured yet" for a model
+  it has no measurements for.
+- v0.32.0 report cards (2026-11-18): the profile window holds
+  report cards, graded test results from OST or anywhere
+  else, added with one button and copied into the profile.
+  OST cards are read: their scores become the profile's
+  strengths, with the source named. A card for a different
+  model is flagged, never applied. Cards travel with the
+  profile on export and come back on import.
+- v0.33.0 the live lookup (2026-11-18): for a model the
+  bridge map does not know, Stella searches Hugging Face
+  itself, checks a repo really holds training weights, and
+  offers it for a yes. Nothing is set without your say-so,
+  and Hugging Face being unreachable says so, with a try
+  again, instead of claiming nothing exists.
+- v0.34.0 Put it in Ollama (2026-11-19): the GGUF export's
+  finish card offers one button, Put it in Ollama, and the
+  tuned model is in Ollama with one click. The Train panel
+  button carries the same name. Replacing a model with the
+  same name asks first, in the window and on the CLI. The
+  last typed command in Stella is gone.
+- v0.35.0 review fixes, P1 batch (2026-11-19, from the
+  full-product review of v0.34.0): requant reads real model
+  formats correctly; a Hub offer must really be the model
+  picked; a passed probe cannot go stale; distill cannot
+  report success on a failed run; chat names failed steps,
+  only sets a repo after a real offer and a yes, and "yes
+  but not yet" runs nothing; the main screen gives no
+  terminal directions; and uninstall offers the training
+  wheel cache too.
+- v0.36.0 review fixes, P2 first half (2026-11-21): no
+  pre-set numbers on the main screen; chat with Ollama down
+  locks its input with the Settings direction instead of
+  contradicting itself; the estimate says why and what to
+  do; chat probes are informational off the governing seats;
+  the steps cap, the RAM checks, and the disk guard all read
+  the real run and the RAM actually free; the bridge and the
+  strengths table stay per-size; the mismatch guard runs
+  before training and remembers a keep; and the Hub lookup
+  tells a failed search from an empty one.
+- v0.37.0 review fixes, P2 second half (2026-11-21): weights
+  with an unfinished download no longer read as ready; a
+  local weights folder set as the base reads as ready where
+  it sits, not as a missing repo; cloning a profile carries
+  its report cards and notes; a removed chat model ends in
+  plain words, and the stale-list warning shows in chat and
+  on the CLI too; unexpected chat errors are never shown
+  raw; saving a key over a damaged keys file says the other
+  keys need saving again; `--json` now works on howto, the
+  checkpoint deletes, and the sleep deletes, and a failed
+  `train --dry-run --json` prints the JSON error document;
+  the checkpoint commands name a missing profile or
+  project; the CLI calls the Ollama action Put it in
+  Ollama, like the window; create-project refuses a dataset
+  file that does not exist; every installer and doctor retry
+  message names the double-click icon first; the training
+  install says it is listing the packages and checks the
+  network before the slow step; and the README and the How
+  to Use Bridge topic are brought up to date (the full
+  record for every version is in CHANGELOG.md).
 
 ## Install
 
@@ -318,13 +422,16 @@ Delete the folder afterwards to finish removing Stella itself.
 ## Install the training packages (only if you want to train)
 
 The base install stays light (PySide6 only). Training needs torch,
-transformers, peft and accelerate — about a 2 GB download. Run once
-in the Stella folder:
+transformers, peft and accelerate: about a 2 GB download. Run it
+once: double-click **Install Stella Training** in the Stella folder,
+or press **Install training** on the main screen in Stella. From a
+terminal in the Stella folder, the same install is:
 
 `bash install-training.sh`
 
-Without it, the Train panel and `stella train` tell you to run it —
-nothing trains silently and nothing downloads on its own.
+Without it, the Train panel and `stella train` say training is not
+set up on this PC yet. Nothing trains silently and nothing
+downloads on its own.
 
 ## How it works
 
@@ -409,7 +516,11 @@ slow on a Ryzen 3 — hours for a real run — and that is expected.
 - **GGUF round-trip**: after training, Export GGUF (or
   `stella export-gguf`) merges the adapter into the base, converts
   with llama.cpp to F16 GGUF, quantizes to Q4_K_M, and writes an
-  Ollama Modelfile with the exact `ollama create` command. llama.cpp
+  Ollama Modelfile. The window's **Put it in Ollama** button then
+  puts the tuned model into Ollama with one click (the CLI form
+  is `stella export-gguf ... --create`); the exact
+  `ollama create` command is printed too, for anyone who wants
+  to run it by hand. llama.cpp
   is a separate one-time install (the export names the steps if it
   is missing).
 - **Refusal probe**: a built-in set of 18 plainly benign prompts
@@ -491,30 +602,39 @@ What Stella Sleep IS and IS NOT (read this before trusting it):
 The sandbox proved the pipeline on a tiny random model. The real
 proof is LFM3 1.7B on your machine, in this order:
 
-1. `bash install.sh` (if Stella is not installed yet)
-2. `bash install-training.sh` (about 2 GB, a few minutes)
+1. Double-click **Install Stella** in the folder (if Stella is
+   not installed yet), or `bash install.sh` from a terminal.
+2. Double-click **Install Stella Training** in the folder, or
+   `bash install-training.sh` from a terminal (about 2 GB, a
+   few minutes).
 3. In Stella, make a profile named `lfm3-tool` with base ref
-   `LiquidAI/LFM3-1.7B` (role: fast), and a project named
+   `LiquidAI/LFM3-1.7B`, and a project named
    `tool-calls` with the sample dataset
    (the Train panel's "Use sample dataset" button).
+   Nobody assigns a role: Stella works the role out from the
+   model (see step 6).
    Or from a terminal in the Stella folder:
-   `bash stella-cli create-profile lfm3-tool --tag lfm3:1.7b --role fast --base LiquidAI/LFM3-1.7B`
+   `bash stella-cli create-profile lfm3-tool --tag lfm3:1.7b --base LiquidAI/LFM3-1.7B`
    `bash stella-cli create-project lfm3-tool tool-calls --dataset sample-tool-calls.jsonl`
 4. Pull the base weights (about 3.5 GB) — the first training run
    downloads them on its own if they are not there yet.
 5. `bash stella-cli train lfm3-tool tool-calls`
-   (or Start training in the Train panel). Watch the loss fall in
-   the log. Pause and resume any time.
+   (or pick Train and press Go in the window). Watch the loss
+   fall in the log. Pause and resume any time.
 6. `bash stella-cli probe lfm3-tool tool-calls`
    (refusal rate before vs after: a gate for this profile,
-   since its role is fast; a failed gate exits 3).
+   because the LFM3 tag holds the fast seat in Forge, so Stella
+   works its role out as fast on its own; a failed gate exits 3).
 7. Install llama.cpp once if it is not there (the export names the
    steps), then:
    `bash stella-cli export-gguf lfm3-tool tool-calls ~/Desktop`
-8. `ollama create lfm3-tool-tool-calls -f ~/Desktop/Modelfile`
-   (the export prints the exact command), then
-   `ollama run lfm3-tool-tool-calls` and ask it to list files —
-   it should answer with one clean tool call, no fenced JSON.
+8. Put it in Ollama: in the window, press **Put it in Ollama**
+   on the export's finish card. From the terminal, add
+   `--create` to the export command, or run the command the
+   export prints: `ollama create lfm3-tool-tool-calls -f ~/Desktop/Modelfile`.
+   Then `ollama run lfm3-tool-tool-calls` and ask it to list
+   files — it should answer with one clean tool call, no
+   fenced JSON.
 
 LFM3 notes: its repo ships remote modeling code, so Stella loads it
 with `trust_remote_code=True` (the standard Hugging Face flow for

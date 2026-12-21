@@ -931,8 +931,20 @@ class ChatAgent:
                     reply = str(exc)
                     self._history.append({"role": "assistant", "content": reply})
                     return reply
-                except Exception as exc:  # noqa: BLE001 - never crash the chat
-                    reply = f"The chat model hit a problem: {exc}"
+                except Exception:  # noqa: BLE001 - never crash the chat
+                    # v0.37.0 (N42): the raw exception text never
+                    # reaches the user. An un-curated error can
+                    # carry a file path, a URL, or a key-shaped
+                    # string the user pasted, and the scrubber
+                    # only redacts known secret shapes, not
+                    # paths. A fixed plain sentence instead; the
+                    # curated OllamaError/ProviderError branch
+                    # above still carries its own plain words.
+                    reply = (
+                        "The chat model hit a problem and could not "
+                        "answer. Try again, or pick another model "
+                        "in Settings under AI providers."
+                    )
                     self._history.append({"role": "assistant", "content": reply})
                     return reply
                 if self._cancelled:
@@ -1028,8 +1040,17 @@ class ChatAgent:
             return handler(args)
         except StellaError as exc:
             return f"That did not work: {exc}"
-        except Exception as exc:  # noqa: BLE001 - never crash the chat
-            return f"That did not work: {exc}"
+        except Exception:  # noqa: BLE001 - never crash the chat
+            # v0.37.0 (N42): same rule as the reply path above:
+            # no raw exception text in the chat, ever. StellaError
+            # text is curated and plain; anything else gets the
+            # fixed sentence.
+            return (
+                "That did not work: something went wrong inside "
+                "Stella while doing that. Try again, and if it "
+                "keeps happening, write a debug report from "
+                "Settings."
+            )
 
     # -- session helpers --------------------------------------------
     def _session(self, args: dict) -> tuple[str | None, str | None]:

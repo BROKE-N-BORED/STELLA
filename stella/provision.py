@@ -26,6 +26,7 @@ import threading
 from pathlib import Path
 
 from .model import Store, StellaError
+from .ollama_bridge import classify_base_ref
 
 # How often the download helper reports progress (seconds).
 POLL_SECONDS = 0.5
@@ -111,17 +112,45 @@ def weights_status(store: Store, profile: str) -> dict:
     """
     data = store.get_profile(profile)
     repo = (data.get("base_ref") or "").strip()
+    # v0.37.0 (N39): classify first. A local folder of weights
+    # is a base kind the bridge itself blesses, but it contains
+    # "/" and no ":", so the repo-id test below read it as a
+    # Hugging Face repo and reported it missing, and the
+    # download path would have asked the Hub for a folder on
+    # this PC. A folder that exists on disk needs no download:
+    # it is ready where it sits.
+    kind, _detail = classify_base_ref(repo)
+    if kind == "local":
+        local = Path(repo).expanduser()
+        return {"repo": repo, "state": "ready",
+                "size_bytes": _dir_size(local), "path": str(local)}
     if not is_hf_repo_id(repo):
         return {"repo": repo, "state": "no-repo", "size_bytes": 0,
                 "path": None}
     cache = repo_cache_dir(repo)
     size = _dir_size(cache) if cache.exists() else 0
+    # v0.37.0 (N38): an unfinished blob download anywhere in
+    # this repo's cache means the snapshot's bytes are not all
+    # here yet, however complete the snapshot folder looks.
+    blobs = cache / "blobs"
+    has_incomplete = blobs.is_dir() and bool(
+        list(blobs.glob("*.incomplete"))
+    )
     for snap in _snapshot_dirs(repo):
         has_config = (snap / "config.json").exists()
-        has_weights = bool(
-            list(snap.glob("*.safetensors")) + list(snap.glob("*.bin"))
+        # v0.37.0 (N38): the weights must exist, following the
+        # snapshot symlinks. A dangling symlink (its blob
+        # download never finished) still shows up in a glob,
+        # so the old bare glob counted weights that are not
+        # there and called them ready.
+        has_weights = any(
+            candidate.exists()
+            for candidate in (
+                list(snap.glob("*.safetensors"))
+                + list(snap.glob("*.bin"))
+            )
         )
-        if has_config and has_weights:
+        if has_config and has_weights and not has_incomplete:
             return {"repo": repo, "state": "ready", "size_bytes": size,
                     "path": str(snap)}
     if size > 0:

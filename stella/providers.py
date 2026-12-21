@@ -299,8 +299,14 @@ def save_key(
     *,
     base_url: str = "",
     model: str = "",
-) -> None:
-    """Save a key (and, for custom, its base URL and model name)."""
+) -> Path | None:
+    """Save a key (and, for custom, its base URL and model name).
+
+    Returns the backup path when the file it replaced was
+    damaged (v0.37.0, N43), else None. A damaged file reads as
+    empty, so the other providers' keys survive only inside
+    that backup: callers must say so in plain words, or the
+    user loses the other keys without ever being told."""
     if provider_id not in KEYED_PROVIDERS:
         raise StellaError(f"no keyed provider called {provider_id!r}")
     key = (api_key or "").strip()
@@ -309,8 +315,9 @@ def save_key(
     # R105: a corrupt file reads as {} below, so saving one key
     # would replace it and silently drop the other keys' bytes.
     # Back it up first — the reset path is not the only writer.
+    backup = None
     if providers_corrupt(home):
-        _backup_corrupt_file(providers_path(home))
+        backup = _backup_corrupt_file(providers_path(home))
     data = load_providers(home)
     entry: dict = {"api_key": key}
     if provider_id == "custom":
@@ -318,6 +325,7 @@ def save_key(
         entry["model"] = (model or "").strip()
     data[provider_id] = entry
     _write_providers(providers_path(home), data)
+    return backup
 
 
 def remove_key(home: Path | str | None, provider_id: str) -> None:
@@ -393,6 +401,28 @@ def _extract_usage(body: dict) -> dict:
     return counts
 
 
+def _model_gone_error(display: str, model: str) -> ProviderError:
+    """Plain words for a model the provider no longer offers
+    (v0.37.0, N41): an HTTP 404, or a reply naming the model as
+    not found. The provider's own error text is never echoed:
+    it names internal ids, not the next step. The next step is
+    to pick another model."""
+    return ProviderError(
+        f"{display} no longer offers the model {model!r}. It may "
+        "have been removed. Pick another model in Settings under "
+        "AI providers and try again."
+    )
+
+
+def _is_model_gone(code: int, detail: str) -> bool:
+    """True when a failed call means the model is gone (N41):
+    a 404, or any reply that names the model as not found."""
+    if code == 404:
+        return True
+    lowered = (detail or "").lower()
+    return "model" in lowered and "not found" in lowered
+
+
 def _openai_chat_full(
     display: str,
     endpoint: str,
@@ -446,6 +476,8 @@ def _openai_chat_full(
                 f"{display} is busy (too many requests). Wait a bit "
                 "and try again."
             ) from exc
+        if _is_model_gone(exc.code, detail):
+            raise _model_gone_error(display, model) from exc
         raise ProviderError(
             f"{display} said no (HTTP {exc.code})"
             + (f": {detail[:200]}" if detail else "")
@@ -591,6 +623,8 @@ def _openai_chat_stream(
                 f"{display} is busy (too many requests). Wait a bit "
                 "and try again."
             ) from exc
+        if _is_model_gone(exc.code, detail):
+            raise _model_gone_error(display, model) from exc
         raise ProviderError(
             f"{display} said no (HTTP {exc.code})"
             + (f": {detail[:200]}" if detail else "")

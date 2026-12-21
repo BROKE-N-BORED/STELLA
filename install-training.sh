@@ -34,7 +34,7 @@ echo "Installing Stella training packages into $DIR/.venv ..."
 echo "(about 2 GB - torch CPU, transformers, peft, accelerate)"
 
 if [ ! -x "$DIR/.venv/bin/python" ]; then
-  echo "ERROR: Stella is not installed yet. Run bash install.sh first." >&2
+  echo "ERROR: Stella is not installed yet. Double-click Install Stella in this folder first, or run bash install.sh from a terminal." >&2
   exit 1
 fi
 
@@ -58,7 +58,7 @@ if [ -n "$AVAIL_KB" ] && [ "$AVAIL_KB" -lt "$MIN_FREE_KB" ]; then
   HAVE_GB="$((AVAIL_KB / 1024 / 1024))"
   echo "ERROR: not enough free disk space for the training packages." >&2
   echo "They need about ${NEED_GB} GB free; this disk has about ${HAVE_GB} GB." >&2
-  echo "Free some space and run bash install-training.sh again." >&2
+  echo "Free some space, then double-click Install Stella Training in this folder again, or run bash install-training.sh again from a terminal." >&2
   exit 1
 fi
 
@@ -88,6 +88,33 @@ fi
 WHEELS="${STELLA_WHEEL_DIR:-$HOME/.cache/stella/wheels}"
 REPORT="$(mktemp)"
 TRAINING_INSTALLED=0
+# v0.37.0 (N50): the listing step below is slow even on a healthy
+# connection, and silent: say what is happening before it starts,
+# and check the network first, the way install.sh does (R60), so
+# no network fails in seconds here instead of retrying in silence
+# for minutes. STELLA_INSTALL_SKIP_NET_CHECK=1 skips the check
+# and STELLA_INSTALL_NET_CHECK_URL points it elsewhere, the same
+# switches install.sh honours (tests use them).
+echo "Listing the training packages. This can take a few minutes..."
+if [ -z "${STELLA_INSTALL_SKIP_NET_CHECK:-}" ]; then
+  NET_CHECK_URL="${STELLA_INSTALL_NET_CHECK_URL:-https://pypi.org/simple/}"
+  echo "Checking the network connection ..."
+  if ! "$DIR/.venv/bin/python" -c "
+import sys, urllib.request, urllib.error
+try:
+    req = urllib.request.Request(sys.argv[1], method='HEAD')
+    urllib.request.urlopen(req, timeout=10)
+except urllib.error.HTTPError:
+    pass
+except Exception:
+    sys.exit(1)
+" "$NET_CHECK_URL" 2>/dev/null; then
+    echo "ERROR: no network connection. The training packages" >&2
+    echo "download from the internet, so connect, then double-click Install Stella Training in this folder again, or run bash install-training.sh again from a terminal." >&2
+    rm -f "$REPORT"
+    exit 1
+  fi
+fi
 if "$DIR/.venv/bin/python" -m pip install --quiet --timeout 120 --retries 10 --dry-run --report "$REPORT" -r "$DIR/requirements-train.txt" 2>/dev/null; then
   FETCH_RC=0
   "$DIR/.venv/bin/python" -m stella.wheel_fetch fetch "$REPORT" "$WHEELS" || FETCH_RC=$?
@@ -109,7 +136,7 @@ if "$DIR/.venv/bin/python" -m pip install --quiet --timeout 120 --retries 10 --d
     # direct download here — it would fetch the stopped wheel
     # from scratch and throw the resume away.
     echo "ERROR: the training download stopped partway." >&2
-    echo "Run bash install-training.sh again to pick up where it stopped." >&2
+    echo "Double-click Install Stella Training in this folder again to pick up where it stopped, or run bash install-training.sh again from a terminal." >&2
     rm -f "$REPORT"
     exit 1
   else
@@ -128,7 +155,7 @@ if [ "$TRAINING_INSTALLED" -eq 0 ]; then
   # copy of the wheels beside the venv.
   if ! "$DIR/.venv/bin/python" -m pip install --quiet --timeout 120 --retries 10 --no-cache-dir -r "$DIR/requirements-train.txt"; then
     echo "ERROR: training packages download failed. Check your connection" >&2
-    echo "and disk space, then run bash install-training.sh again." >&2
+    echo "and disk space, then double-click Install Stella Training in this folder again, or run bash install-training.sh again from a terminal." >&2
     exit 1
   fi
 fi

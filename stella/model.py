@@ -32,7 +32,7 @@ from pathlib import Path
 from .autoconfig import compute_settings, measure_pc
 from .strengths import derived_role
 
-STELLA_VERSION = "0.36.0"
+STELLA_VERSION = "0.37.0"
 
 # Slug: lowercase letters, digits, dash, underscore. Must start alnum.
 # No dots, no slashes — a slug can never climb out of its directory.
@@ -1055,7 +1055,9 @@ class Store:
     ) -> dict:
         """Copy a profile under a new name (T121): the same tag,
         base, role, processor, config, and dependencies, under
-        its own name, with zero projects by default. The
+        its own name, with zero projects by default. The profile
+        notes and the attached report cards are copied too
+        (v0.37.0, N40). The
         processor value is copied VERBATIM — its meaning is
         undecided (T128, hard-gated), so the clone never
         interprets it. The governing-seat marker is NOT copied:
@@ -1088,6 +1090,26 @@ class Store:
             processor=src.get("processor", ""),
             dependencies=list(src.get("dependencies") or []),
         )
+        # v0.37.0 (N40): the profile notes and the attached
+        # report cards travel with the clone, the same way an
+        # import restores them for a new profile. They used to
+        # be dropped silently, so a clone made to preserve a
+        # profile lost its evidence without a word. A failed
+        # copy leaves nothing behind, like a failed project
+        # copy below.
+        try:
+            src_dir = self.profile_dir(slug)
+            dst_dir = self.profile_dir(new_slug)
+            for name in ("notes.md", "notes.md.1"):
+                note_file = src_dir / name
+                if note_file.is_file():
+                    shutil.copy2(note_file, dst_dir / name)
+            cards_src = src_dir / "report-cards"
+            if cards_src.is_dir():
+                shutil.copytree(cards_src, dst_dir / "report-cards")
+        except BaseException:
+            self._destroy_profile(new_slug)
+            raise
         skipped: list[dict] = []
         if copy_projects:
             try:

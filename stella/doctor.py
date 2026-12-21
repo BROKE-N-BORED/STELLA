@@ -5,7 +5,8 @@ folder, so moving the folder leaves a dead menu entry and a dangling
 `stella` command. The doctor verifies the venv, PySide6, launcher,
 symlink, and icon, and re-links what is stale. A broken venv cannot
 be repaired in place: it is reported with the fix named
-(run bash install.sh again).
+(double-click Install Stella in the Stella folder, or run
+bash install.sh again from a terminal).
 
 Stdlib only: the doctor must run even when PySide6 is missing.
 """
@@ -138,7 +139,9 @@ def _check_pyside6(venv_python: Path) -> Check:
     except (OSError, subprocess.TimeoutExpired) as exc:
         return Check("pyside6", BROKEN,
                      f"the PySide6 check could not run ({exc}); "
-                     "run bash install.sh again")
+                     "double-click Install Stella in the Stella "
+                     "folder again, or run bash install.sh again "
+                     "from a terminal")
     if res.returncode == 0:
         return Check("pyside6", OK, "PySide6 starts a window")
     output = res.stderr or res.stdout or ""
@@ -164,7 +167,9 @@ def _check_pyside6(venv_python: Path) -> Check:
                      f"{advice}")
     return Check("pyside6", BROKEN,
                  f"PySide6 cannot start a window ({cause}); "
-                 "run bash install.sh again")
+                 "double-click Install Stella in the Stella folder "
+                 "again, or run bash install.sh again from a "
+                 "terminal")
 
 
 def _launcher_is_current(tree: Path, home: Path) -> tuple[bool, str]:
@@ -251,8 +256,9 @@ def run_checks(tree: Path, home: Path, fix: bool = True) -> list[Check]:
     else:
         checks.append(Check(
             "venv", BROKEN,
-            "no Python environment at .venv; run bash install.sh "
-            "from the Stella folder"))
+            "no Python environment at .venv; double-click "
+            "Install Stella in the Stella folder, or run bash "
+            "install.sh from a terminal"))
 
     # 2. PySide6 (needs the venv to run)
     if venv_ok:
@@ -260,7 +266,9 @@ def run_checks(tree: Path, home: Path, fix: bool = True) -> list[Check]:
     else:
         checks.append(Check(
             "pyside6", BROKEN,
-            "cannot check without the venv; run bash install.sh"))
+            "cannot check without the venv; double-click Install "
+            "Stella in the Stella folder, or run bash install.sh "
+            "from a terminal"))
 
     # 3. launcher
     launcher = install_mod.launcher_path(home)
@@ -277,8 +285,9 @@ def run_checks(tree: Path, home: Path, fix: bool = True) -> list[Check]:
         checks.append(Check(
             "launcher", BROKEN,
             "not repaired: the Python environment is broken, so "
-            "the launcher was left alone. Run bash install.sh "
-            "first."))
+            "the launcher was left alone. Double-click Install "
+            "Stella in the Stella folder first, or run bash "
+            "install.sh from a terminal."))
     elif not launcher.is_file():
         if fix:
             checks.append(_fix_launcher(tree, home))
@@ -308,8 +317,9 @@ def run_checks(tree: Path, home: Path, fix: bool = True) -> list[Check]:
         checks.append(Check(
             "symlink", BROKEN,
             "not repaired: the Python environment is broken, so "
-            "the stella command was left alone. Run bash "
-            "install.sh first."))
+            "the stella command was left alone. Double-click "
+            "Install Stella in the Stella folder first, or run "
+            "bash install.sh from a terminal."))
     elif fix:
         try:
             if link.is_symlink() or link.exists():
@@ -336,7 +346,8 @@ def run_checks(tree: Path, home: Path, fix: bool = True) -> list[Check]:
         checks.append(Check(
             "icon", BROKEN,
             "not installed: the Python environment is broken. "
-            "Run bash install.sh first."))
+            "Double-click Install Stella in the Stella folder "
+            "first, or run bash install.sh from a terminal."))
     elif (tree / "assets" / "stella-48.png").is_file() and fix:
         if install_mod.install_hicolor_icons(tree, home):
             checks.append(Check("icon", FIXED,
@@ -344,7 +355,9 @@ def run_checks(tree: Path, home: Path, fix: bool = True) -> list[Check]:
         else:
             checks.append(Check(
                 "icon", BROKEN,
-                "could not install the icons; run bash install.sh"))
+                "could not install the icons; double-click Install "
+                "Stella in the Stella folder, or run bash "
+                "install.sh from a terminal"))
     elif (tree / "assets" / "stella-48.png").is_file():
         checks.append(Check(
             "icon", BROKEN,
@@ -352,7 +365,9 @@ def run_checks(tree: Path, home: Path, fix: bool = True) -> list[Check]:
     else:
         checks.append(Check(
             "icon", BROKEN,
-            "no icon files in assets/; run bash install.sh"))
+            "no icon files in assets/; double-click Install "
+            "Stella in the Stella folder, or run bash install.sh "
+            "from a terminal"))
 
     # 6. receipt (information, never a failure). A repair moves the
     # install, so refresh the receipt first: it names the old folder
