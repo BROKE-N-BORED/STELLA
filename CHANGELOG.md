@@ -1,5 +1,73 @@
 # Changelog
 
+## v0.38.0 - 2026-12-21
+
+The first half of the P3 polish fixes from the full-product
+review of v0.34.0: fourteen small places where Stella's
+words or screens disagreed with what had actually happened.
+
+- When a Hugging Face lookup ends with nothing found, or
+  with Hugging Face unreachable, the status bar now posts a
+  closing line for that ending. It used to sit on "Looking
+  on Hugging Face..." while the activity light already said
+  Idle.
+- A brand-new profile's Details no longer say "updated
+  unknown": a new profile is stamped updated at the moment
+  it is created.
+- The profile window's notes flap starts closed, like the
+  Details flap, and the report-cards list is only as tall
+  as its rows. The simple view is no longer two big empty
+  boxes.
+- The Hugging Face repo field's example is now a clearly
+  fake repo, "owner/model-name", in the placeholder and the
+  help line. It used to show a real repo that belongs to a
+  different model, the exact mistake the mismatch guard
+  exists to catch.
+- Finish cards now say the job is done: the title swaps to
+  the past tense ("Export done", "Put in Ollama done") and
+  the progress bar stops and fills, instead of keeping its
+  working title and a busy-looking bar.
+- A damaged dataset is checked in one pass and every bad
+  line is named at once, in plain words: "lines 2, 3 and 4
+  look damaged". No more one line at a time, and no parser
+  language in the message.
+- The Put in Ollama success sentence now ends at "<name>
+  is in Ollama now." in the window and on the command line.
+  It used to send you to check Code Forge's model list, a
+  different program.
+- When a Make smaller job cannot find its model, Stella
+  now says "download the model first" and names the
+  Download model button on the main screen. It used to say
+  "pull the model", which is a word from Ollama's command
+  line, not from Stella.
+- The refusal probe's status-bar refusal now uses the
+  project's display name and a full sentence, not the
+  internal short name and a lowercase fragment.
+- The New Project dialog no longer starts with a template
+  already chosen: the picker starts unset (unset means a
+  blank start), and the confirm button reads "Create
+  project" instead of "OK".
+- The refusal-probe gate now fails closed on a saved
+  result whose before or after total is missing or not a
+  whole number. Such a result is incomplete, and a gate
+  cannot pass on it.
+- The sleep forgetting threshold is checked at the command
+  line and inside the sleep run: a value that is not a
+  real number, or is below 0, is refused in plain words.
+  Before, such a value could switch the forgetting check
+  off silently while the cycle report recorded it as a
+  real check.
+- Validation loss now says when it is partial: when the
+  row count passes 50, the number is shown and saved with
+  the words "covers the first 50 of N rows", in the
+  training log, the saved training summary, and the sleep
+  replay check and its saved cycle report.
+- The Modelfile Stella writes for Ollama now carries the
+  GGUF path unquoted. Probed against real Ollama v0.40.16
+  with a model file in a folder whose path contains
+  spaces: the old single-quoted path was refused, and the
+  unquoted path was accepted and the model registered.
+
 ## v0.37.0 — 2026-11-21
 
 The last of the P2 fixes from the full-product review of

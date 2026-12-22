@@ -771,18 +771,21 @@ def write_modelfile(
 ) -> tuple[Path, str]:
     """Write an Ollama Modelfile for a GGUF file.
 
-    Returns (modelfile_path, ollama_create_command). The paths
-    are shlex-quoted (T101): a spaced path used to split the
-    printed command at the space, so the exact command Stella
-    prints for copy-paste failed. shlex.quote leaves a plain
-    path untouched, so unspaced exports read exactly as before.
-    Whether Ollama's Modelfile parser accepts a quoted FROM is
-    unprobed without Ollama — the shell-command fix is the
-    certain half; the FROM line wants a real-Ollama check.
+    Returns (modelfile_path, ollama_create_command). The FROM
+    line carries the path UNQUOTED (v0.38.0, N69): probed
+    against real Ollama v0.40.16 (private instance, 2026-12-21)
+    with a GGUF in a folder whose path contains spaces. The old
+    single-quoted FROM (shlex.quote, T101) was REJECTED by
+    Ollama ("400 Bad Request: invalid model name" — the parser
+    reads the quoted text as a model name, not a file). The
+    unquoted path, spaces and all, was accepted and the model
+    registered; a double-quoted path was accepted too. The
+    printed shell command still shlex-quotes its own paths
+    (T101): that quoting is for the shell, not for Ollama.
     """
     gguf_path = Path(gguf_path).expanduser().resolve()
     out_path = Path(out_path)
-    lines = [f"FROM {shlex.quote(str(gguf_path))}"]
+    lines = [f"FROM {gguf_path}"]
     if template:
         lines.append(f'TEMPLATE """{template}"""')
     if system:

@@ -72,12 +72,14 @@ _TRANSLATIONS: tuple[tuple[tuple[str, ...], str, str], ...] = (
     (
         ("model '", "not found"),
         "Ollama does not have that model installed.",
-        "Check the tag, or pull the model first.",
+        "Check the tag, or download the model first: pick "
+        "the model on the main screen and press Download model.",
     ),
     (
         ('model "', "not found"),
         "Ollama does not have that model installed.",
-        "Check the tag, or pull the model first.",
+        "Check the tag, or download the model first: pick "
+        "the model on the main screen and press Download model.",
     ),
     (
         ("not supported",),
@@ -94,32 +96,32 @@ _TRANSLATIONS: tuple[tuple[tuple[str, ...], str, str], ...] = (
     (
         ("failed to load model",),
         "The model file could not be read.",
-        "It may be a broken download. Pull the model again, or "
-        "export it again.",
+        "It may be a broken download. Download the model "
+        "again, or export it again.",
     ),
     (
         ("not a valid gguf",),
         "The model file could not be read.",
-        "It may be a broken download. Pull the model again, or "
-        "export it again.",
+        "It may be a broken download. Download the model "
+        "again, or export it again.",
     ),
     (
         ("invalid gguf",),
         "The model file could not be read.",
-        "It may be a broken download. Pull the model again, or "
-        "export it again.",
+        "It may be a broken download. Download the model "
+        "again, or export it again.",
     ),
     (
         ("bad magic",),
         "The model file could not be read.",
-        "It may be a broken download. Pull the model again, or "
-        "export it again.",
+        "It may be a broken download. Download the model "
+        "again, or export it again.",
     ),
     (
         ("not a gguf",),
         "The model file could not be read.",
-        "It may be a broken download. Pull the model again, or "
-        "export it again.",
+        "It may be a broken download. Download the model "
+        "again, or export it again.",
     ),
     (
         ("no space left",),

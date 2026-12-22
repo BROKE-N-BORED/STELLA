@@ -2853,11 +2853,15 @@ def test_distill_job_card_shows_prompt_progress(window, monkeypatch, qapp):
     _select_session(window)
     window._checklist_dismiss()
     window._start_distill()
-    assert window.job_card.title_label.text() == "Teaching a small model"
+    assert window.job_card.title_label.text() in (
+        "Teaching a small model", "Teaching done"
+    )
     _wait_for_job(window, qapp)
-    # The bar reached 3 of 3, and the log named the prompts.
-    assert window.job_card.progress.maximum() == 3
-    assert window.job_card.progress.value() == 3
+    # v0.38.0 (N60): on finish the title swaps to the past
+    # tense and the bar stops and fills.
+    assert window.job_card.title_label.text() == "Teaching done"
+    assert window.job_card.progress.maximum() == 100
+    assert window.job_card.progress.value() == 100
     log = window.train_log.toPlainText()
     assert "Asking the teacher: prompt 2 of 3." in log
     assert "Distilled 3 examples from qwen3.5:4b" in log
@@ -3638,7 +3642,9 @@ def test_requant_runs_as_a_job_card(window, monkeypatch, qapp):
         QTest.qWait(100)
         deadline += 100
         assert deadline < 5000
-    assert window.job_card.title_label.text() == "Making a smaller copy"
+    # v0.38.0 (N60): the finished card carries the past-tense
+    # title, not the working one.
+    assert window.job_card.title_label.text() == "Smaller copy done"
     # The finish moment (T145) keeps the card visible for 2.5 s
     # (R95) after the log line, so wait for it to hide.
     deadline = 0
@@ -7208,8 +7214,11 @@ def test_gguf_job_shows_phase_progress(
         if window._job_worker is not None and not window._job_worker.isRunning():
             break
     _wait_for_job(window, qapp)
-    assert window.job_card.progress.maximum() == 3
+    # v0.38.0 (N60): the phases moved the bar 1, 2, 3 while
+    # the job ran; on finish the bar stops and fills.
     assert 1 in seen and 2 in seen and 3 in seen, seen
+    assert window.job_card.progress.maximum() == 100
+    assert window.job_card.progress.value() == 100
 
 
 def test_probe_job_shows_per_prompt_progress(
@@ -8491,8 +8500,9 @@ def test_profile_row_shows_project_count(window):
 
 def test_profile_window_shows_facts(window, seeded, qapp):
     """T165: the profile panel shows the project count and the
-    created/updated/last-used dates; never used says never, and a
-    profile never edited has no updated date to show."""
+    created/updated/last-used dates; never used says never. A
+    profile never edited shows its creation date as the updated
+    date (v0.38.0, N57)."""
     seeded.update_profile("lfm3-tool", role="fast")
     win = window.open_profile_window("lfm3-tool")
     qapp.processEvents()
@@ -8507,7 +8517,11 @@ def test_profile_window_shows_facts(window, seeded, qapp):
     qapp.processEvents()
     text2 = win2.profile_facts_label.text()
     assert "0 projects" in text2
-    assert "updated unknown" in text2
+    # v0.38.0 (N57): a fresh profile is stamped updated at
+    # creation, so its facts show the creation date, never
+    # "updated unknown".
+    assert "updated unknown" not in text2
+    assert "updated 20" in text2
     win2.close()
 
 

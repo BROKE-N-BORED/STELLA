@@ -527,7 +527,9 @@ def resolve_model_blob(tag: str, models_dir: Path | None = None) -> Path:
     if blob is None:
         raise StellaError(
             f"Ollama does not have a model called {tag!r} installed "
-            "on this PC. Check the tag, or pull the model first."
+            "on this PC. Check the tag, or download the model "
+            "first: pick the model on the main screen and press "
+            "Download model."
         )
     # R6: read 4 bytes, not the file. The old read_bytes() pulled
     # the whole multi-GB blob into RAM for a 4-byte magic check

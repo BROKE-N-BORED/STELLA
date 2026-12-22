@@ -56,6 +56,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import shutil
 import time
 import urllib.error
@@ -86,6 +87,31 @@ MAX_DREAMED_PER_CALL = 10
 # Forgetting threshold: a cycle is DEGRADED when the old loss rises
 # more than this (relative) after consolidation.
 DEFAULT_THRESHOLD = 0.10
+
+
+def validate_threshold(threshold) -> float:
+    """The forgetting threshold, checked (v0.38.0, N67): a
+    finite number, 0 or more. nan makes every comparison False,
+    so the forgetting check would silently never fire while the
+    cycle report records the threshold as if a real check ran;
+    a negative value inverts the check's meaning. Both are
+    refused in plain words, here and at the CLI, before any
+    work starts."""
+    try:
+        value = float(threshold)
+    except (TypeError, ValueError):
+        raise StellaError(
+            "The forgetting threshold must be a number, "
+            f"not {threshold!r}."
+        ) from None
+    if not math.isfinite(value) or value < 0:
+        raise StellaError(
+            "The forgetting threshold must be 0 or more, "
+            f"not {threshold!r}. A threshold that is not a "
+            "real number would switch the forgetting check off "
+            "without saying so."
+        )
+    return value
 
 # Ollama generation budget for one dream call. A local CPU model is
 # slow; 120s is the TOTAL budget for one call, not a fast fail —
@@ -639,6 +665,7 @@ def replay_check(
     cycle 1); "after" is this cycle's adapter. A cycle is DEGRADED
     when the old loss rises more than `threshold` (relative).
     """
+    threshold = validate_threshold(threshold)
     from .train import evaluate_loss, load_base_model, require_training_deps
 
     require_training_deps()
@@ -701,6 +728,21 @@ def replay_check(
             model, tokenizer, new_val, max_seq_len=max_seq_len
         )
 
+    # v0.38.0 (N68): each loss covers at most the first
+    # VAL_LOSS_LIMIT rows of its set (evaluate_loss's cap). When
+    # a set is bigger, the result says so, and the sentence
+    # rides into the saved cycle report with the numbers.
+    from .train import val_loss_note
+
+    note_parts = []
+    old_note = val_loss_note(len(old_val))
+    if old_note:
+        note_parts.append(f"old loss {old_note}")
+    new_note = val_loss_note(len(new_val))
+    if new_note:
+        note_parts.append(f"new loss {new_note}")
+    loss_note = "; ".join(note_parts) if note_parts else None
+
     status = "OK"
     delta = None
     if old_before is not None and old_after is not None:
@@ -719,6 +761,7 @@ def replay_check(
         "threshold": threshold,
         "old_val_rows": len(old_val),
         "new_val_rows": len(new_val),
+        "loss_note": loss_note,
     }
 
 
@@ -839,6 +882,11 @@ def sleep_project(
     def emit(event: dict):
         if on_event is not None:
             on_event(event)
+
+    # v0.38.0 (N67): the threshold is checked before anything
+    # runs, so a bad one can never produce a report that reads
+    # as if a real forgetting check happened.
+    threshold = validate_threshold(threshold)
 
     prof = store.get_profile(profile)
     proj = store.get_project(profile, project)
@@ -1147,6 +1195,9 @@ def sleep_project(
             "threshold": threshold,
             "old_val_rows": replay["old_val_rows"],
             "new_val_rows": replay["new_val_rows"],
+            # v0.38.0 (N68): the partial-loss disclosure, saved
+            # with the numbers it describes.
+            "loss_note": replay.get("loss_note"),
             "new_val_in_sample": in_sample,
             "rank": sleep_rank,
             "trainable_params": summary["trainable_params"],

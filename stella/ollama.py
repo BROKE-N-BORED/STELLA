@@ -531,7 +531,9 @@ def generate_full(
         if "not found" in detail.lower() or "does not exist" in detail.lower():
             raise StellaError(
                 f"Ollama does not have a model called {model!r}. "
-                "Check the tag, or pull the model first."
+                "Check the tag, or download the model first: pick "
+                "the model on the main screen and press Download "
+                "model."
             ) from exc
         raise StellaError(
             f"Ollama could not answer (HTTP {exc.code}). "

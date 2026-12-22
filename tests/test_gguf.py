@@ -1189,9 +1189,14 @@ def test_write_modelfile_quotes_spaced_paths(tmp_path):
     assert shlex.split(command) == [
         "ollama", "create", "tiny-proof", "-f", str(dest / "Modelfile"),
     ]
-    # The FROM line carries the quoted path.
+    # v0.38.0 (N69): the FROM line carries the path UNQUOTED.
+    # Real Ollama v0.40.16 rejected the old single-quoted FROM
+    # ("invalid model name") and accepted the unquoted path,
+    # spaces and all — probed 2026-12-21. The quoting stays
+    # only in the printed shell command above.
     text = modelfile.read_text()
-    assert text.startswith(f"FROM {shlex.quote(str(gguf.resolve()))}")
+    assert text.startswith(f"FROM {gguf.resolve()}")
+    assert "'" not in text.splitlines()[0]
 
 
 def test_write_modelfile_plain_paths_unchanged(tmp_path):

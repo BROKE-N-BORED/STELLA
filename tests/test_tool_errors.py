@@ -25,7 +25,7 @@ from stella.tool_errors import translate_tool_error
         (
             "Error: model 'ghost:1b' not found",
             "does not have that model installed",
-            "pull the model first",
+            "download the model first",
         ),
         (
             "Model architecture lfm3 is not supported by convert",

@@ -72,7 +72,8 @@ def _check_teacher(tag: str, url: str | None) -> None:
     if not candidates.intersection(installed):
         raise StellaError(
             f"Ollama does not have a model called {tag!r} installed. "
-            "Check the tag, or pull the model first."
+            "Check the tag, or download the model first: pick "
+            "the model on the main screen and press Download model."
         )
 
 

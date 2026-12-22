@@ -709,6 +709,66 @@ def resolve_dataset_ref(
     raise StellaError(f"dataset not found: {ref!r}\nLooked in:\n  {looked}")
 
 
+def collect_dataset_problems(
+    path: str | Path,
+) -> tuple[list[int], dict[int, str]]:
+    """Every damaged line in a dataset file, in ONE pass
+    (v0.38.0, N61).
+
+    Returns (bad line numbers, {line number: the detailed
+    problem}). A line is damaged when it is not valid JSON, is
+    not a usable training row, or mixes formats with the rows
+    before it. Blank lines are skipped, the same as the trainer
+    skips them. An unreadable file reports no line problems
+    here — the caller's own read names that failure.
+    """
+    path = Path(path)
+    bad: list[int] = []
+    details: dict[int, str] = {}
+    fmt: str | None = None
+    try:
+        fh = path.open(encoding="utf-8")
+    except OSError:
+        return bad, details
+    with fh:
+        for line_no, raw in enumerate(fh, 1):
+            if not raw.strip():
+                continue
+            try:
+                row = json.loads(raw)
+            except json.JSONDecodeError as exc:
+                bad.append(line_no)
+                details[line_no] = f"not valid JSON: {exc}"
+                continue
+            try:
+                row_fmt, _messages = validate_dataset_row(row, line_no)
+            except StellaError as exc:
+                bad.append(line_no)
+                details[line_no] = str(exc)
+                continue
+            if fmt is None:
+                fmt = row_fmt
+            elif fmt != row_fmt:
+                bad.append(line_no)
+                details[line_no] = (
+                    f"mixed formats: the file started as {fmt!r} "
+                    f"but this row is {row_fmt!r}"
+                )
+    return bad, details
+
+
+def plain_bad_lines_message(bad_lines: list[int]) -> str:
+    """The damaged-lines headline in plain words (v0.38.0,
+    N61): "line 2 looks damaged", "lines 2 and 3 look
+    damaged", "lines 2, 3 and 4 look damaged". No parser
+    vocabulary — the per-line detail stays in the check's
+    structured fields for anyone who needs it."""
+    if len(bad_lines) == 1:
+        return f"line {bad_lines[0]} looks damaged"
+    joined = ", ".join(str(n) for n in bad_lines[:-1])
+    return f"lines {joined} and {bad_lines[-1]} look damaged"
+
+
 def check_dataset(store: Store, profile: str, project: str,
                   ref: str) -> dict:
     """Check a dataset ref for display (T45): resolve it, validate
@@ -723,6 +783,11 @@ def check_dataset(store: Store, profile: str, project: str,
       format: "messages" or "prompt" (None unless ok)
       preview: the first message of the first 3 examples, trimmed
       error: the plain-words problem (None unless missing/invalid)
+      bad_lines: every damaged line number (v0.38.0, N61: the
+        whole file is checked in one pass, so a damaged dataset
+        names all its bad lines at once, in plain words)
+      line_errors: {line number: the detailed problem}, the
+        structured detail behind the plain headline
       path: the resolved file (None unless found)
       tiny: True when the dataset is ok but under
         TINY_DATASET_BELOW examples (T83) — the pre-train check
@@ -735,6 +800,7 @@ def check_dataset(store: Store, profile: str, project: str,
     empty = {
         "status": "unset", "count": 0, "train": 0, "val": 0,
         "format": None, "preview": [], "error": None, "path": None,
+        "bad_lines": [], "line_errors": {},
         "tiny": False, "est_tokens": 0, "bytes": 0,
     }
     if not ref:
@@ -744,6 +810,19 @@ def check_dataset(store: Store, profile: str, project: str,
     except StellaError:
         return {**empty, "status": "missing",
                 "error": f"dataset not found: {ref!r}"}
+    # v0.38.0 (N61): damaged lines are collected across the
+    # whole file first, so the report names every bad line at
+    # once in plain words instead of stopping at the first one
+    # in parser language.
+    bad_lines, line_errors = collect_dataset_problems(path)
+    if bad_lines:
+        return {
+            **empty, "status": "invalid",
+            "error": plain_bad_lines_message(bad_lines),
+            "bad_lines": bad_lines,
+            "line_errors": line_errors,
+            "path": str(path),
+        }
     try:
         info = stream_dataset_info(path)
     except StellaError as exc:
@@ -754,6 +833,7 @@ def check_dataset(store: Store, profile: str, project: str,
         "train": info["train"], "val": info["val"],
         "format": info["format"], "preview": info["preview"],
         "error": None, "path": str(path),
+        "bad_lines": [], "line_errors": {},
         "tiny": info["count"] < TINY_DATASET_BELOW,
         "est_tokens": info["est_tokens"],
         "bytes": info["bytes"],
@@ -2120,6 +2200,26 @@ def _collate(tokenizer, batch: list[dict]):
     )
 
 
+# The validation-loss cap (v0.38.0, N68): evaluate_loss reads
+# at most this many rows. The number is a fine engineering
+# choice, but it is partial whenever the row count passes the
+# cap, and every place the number is shown or saved says so
+# (val_loss_note below).
+VAL_LOSS_LIMIT = 50
+
+
+def val_loss_note(row_count: int, limit: int = VAL_LOSS_LIMIT) -> str | None:
+    """The partial-loss disclosure (v0.38.0, N68): the plain
+    sentence naming the cap when a loss number covers only the
+    first `limit` of `row_count` rows, or None when the number
+    covers every row."""
+    if row_count > limit:
+        return (
+            f"covers the first {limit} of {row_count} rows"
+        )
+    return None
+
+
 def evaluate_loss(
     model,
     tokenizer,
@@ -2127,7 +2227,7 @@ def evaluate_loss(
     *,
     max_seq_len: int = 1024,
     batch_size: int = 1,
-    limit: int = 50,
+    limit: int = VAL_LOSS_LIMIT,
 ) -> float | None:
     """Average completion loss of `model` on `examples` (no gradients).
 
@@ -2722,7 +2822,8 @@ def run_training_loop(
     def evaluate() -> float | None:
         return evaluate_loss(
             model, tokenizer, val_examples,
-            max_seq_len=max_seq_len, batch_size=batch_size, limit=50,
+            max_seq_len=max_seq_len, batch_size=batch_size,
+            limit=VAL_LOSS_LIMIT,
         )
 
     # A resume on a project that already finished training extends
@@ -2781,6 +2882,9 @@ def run_training_loop(
     # None when no epoch finished (a run stopped mid-first-epoch
     # never validated).
     last_val_loss: float | None = None
+    # v0.38.0 (N68): the partial disclosure riding with the
+    # final val loss into the saved summary.
+    last_val_note: str | None = None
     epoch = start_epoch
     examples_seen = skip_in_epoch
     for epoch in range(start_epoch, epochs):
@@ -2890,11 +2994,21 @@ def run_training_loop(
         val_loss = evaluate()
         if val_loss is not None:
             last_val_loss = val_loss
-            _append_log(
-                project_dir,
-                {"step": step, "epoch": epoch + 1, "val_loss": round(val_loss, 4)},
-            )
-            emit({"type": "val", "epoch": epoch + 1, "loss": val_loss})
+            # v0.38.0 (N68): a partial number says so, in the
+            # run log and in the event every surface prints.
+            note = val_loss_note(len(val_examples))
+            last_val_note = note
+            record = {
+                "step": step, "epoch": epoch + 1,
+                "val_loss": round(val_loss, 4),
+            }
+            if note:
+                record["val_loss_note"] = note
+            _append_log(project_dir, record)
+            event = {"type": "val", "epoch": epoch + 1, "loss": val_loss}
+            if note:
+                event["val_loss_note"] = note
+            emit(event)
         if step >= total_steps:
             break
 
@@ -2938,6 +3052,10 @@ def run_training_loop(
             "rank": rank,
             "stella_version": STELLA_VERSION,
         }
+        # v0.38.0 (N68): the saved summary carries the partial
+        # disclosure too, not only the screen.
+        if last_val_note:
+            summary_data["final_val_loss_note"] = last_val_note
         if mode is not None:
             summary_data["metamorph_mode"] = mode
             _record_mode_in_adapter_config(adapter_dir, mode)
@@ -2973,7 +3091,7 @@ def run_training_loop(
         },
     )
 
-    return {
+    result = {
         "steps": step,
         "total_steps": total_steps,
         "final_loss": last_loss,
@@ -2981,6 +3099,9 @@ def run_training_loop(
         "stopped": stopped,
         "checkpoint": str(ckpt),
     }
+    if last_val_note:
+        result["final_val_loss_note"] = last_val_note
+    return result
 
 
 # -- crashed-run reconciliation (R27) ------------------------------

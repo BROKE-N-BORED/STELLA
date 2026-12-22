@@ -1,6 +1,6 @@
 # Stella review task list — 2026-11-19 (v0.34.0)
 
-Status: 55 DONE (N1-N18 in v0.35.0, N19-N37 in v0.36.0, N38-N55 in v0.37.0), 28 OPEN. This list comes from the full-product review of Stella v0.34.0 (commit 64269ca8). The full report is in docs/review-2026-11-19.md.
+Status: 69 DONE (N1-N18 in v0.35.0, N19-N37 in v0.36.0, N38-N55 in v0.37.0, N56-N69 in v0.38.0), 14 OPEN. This list comes from the full-product review of Stella v0.34.0 (commit 64269ca8). The full report is in docs/review-2026-11-19.md.
 
 The review produced 85 findings (0 P0, 18 P1, 37 P2, 30 P3). Two pairs of findings were merged into single tasks because they share one fix (chat repo-confirm: CH-F1 + CH-F8; base-name size fallbacks: NW-F3 + NW-F13), giving 83 tasks: 18 P1, 37 P2, 28 P3. Every finding is covered by exactly one task.
 
@@ -509,12 +509,16 @@ Each task gives: the title, the priority, what is wrong and why it matters, and 
 
 ### N56. After a Hub lookup ends, the status bar still says 'Looking on Hugging Face...' while the activity light already says Idle
 
+**Status:** DONE in v0.38.0.
+
 - **Priority:** P3
 - **Source finding(s):** GA-F3 (audit-gui-a.md)
 - **What and why:** When a lookup finishes, the activity light is reset to Idle but no closing status is posted for the two endings that do not open a dialog (nothing found / Hugging Face unreachable), so the bar keeps the 'Looking on Hugging Face...' line indefinitely. The two indicators disagree. Fix: post the matching closing status line in those two endings.
 - **Evidence:** stella/gui.py:7662 (no status posted); GUI-A drive log 10:00/10:14 (status stayed 'Looking on Hugging Face...' while activity said Idle). Audit: audit-gui-a.md GA-F3.
 
 ### N57. A brand-new profile's Details say 'updated unknown'
+
+**Status:** DONE in v0.38.0.
 
 - **Priority:** P3
 - **Source finding(s):** GA-F4 (audit-gui-a.md)
@@ -523,12 +527,16 @@ Each task gives: the title, the priority, what is wrong and why it matters, and 
 
 ### N58. The profile simple view is dominated by two big empty boxes: the notes flap starts expanded and the report-cards list stretches mostly empty
 
+**Status:** DONE in v0.38.0.
+
 - **Priority:** P3
 - **Source finding(s):** GA-F5 (audit-gui-a.md)
 - **What and why:** The Profile notes flap starts expanded (its sibling Details flap starts closed), showing a tall empty text box, and the report-cards list stretches to fill the window even when it holds one short row — so the simple view, which exists to be glanceable, is mostly empty white boxes at 1366x768. Fix: start the notes flap closed like Details, and cap the cards list height to its rows.
 - **Evidence:** shots/gui-a/12-new-profile-window.png, 15-card-attached.png; stella/gui.py:1932 vs :1811. Audit: audit-gui-a.md GA-F5.
 
 ### N59. The Hugging Face repo field's placeholder is a real repo that belongs to a different model — the exact value the mismatch guard exists to catch
+
+**Status:** DONE in v0.38.0.
 
 - **Priority:** P3
 - **Source finding(s):** GA-F6 (audit-gui-a.md)
@@ -537,12 +545,16 @@ Each task gives: the title, the priority, what is wrong and why it matters, and 
 
 ### N60. Finish cards keep their working titles and a busy-looking bar after the job is done
 
+**Status:** DONE in v0.38.0.
+
 - **Priority:** P3
 - **Source finding(s):** GB-F9 (audit-gui-b.md)
 - **What and why:** When an export or the Put it in Ollama job finishes, the finish card keeps its present-tense title ('Exporting GGUF', 'Putting it in Ollama') and a chunky busy-looking bar, while the body text already says 'GGUF ready' / 'is in Ollama now'. A user glancing at the card cannot tell from its header whether it is still working. Fix: on finish, swap the title to the past tense ('Export done') and stop/fill the bar, matching the body text.
 - **Evidence:** shots/gui-b/38-export-finish-card.png, 52-put-in-ollama-done.png; stella/gui.py finish-card code. Audit: audit-gui-b.md GB-F9.
 
 ### N61. A damaged dataset is reported one bad line at a time, in parser language — the user fixes line 2, then meets line 3, then line 4
+
+**Status:** DONE in v0.38.0.
 
 - **Priority:** P3
 - **Source finding(s):** GB-F10 (audit-gui-b.md)
@@ -551,12 +563,16 @@ Each task gives: the title, the priority, what is wrong and why it matters, and 
 
 ### N62. The Put in Ollama success sentence sends the user to check Code Forge's model list — a different program a Stella-only user may not have
 
+**Status:** DONE in v0.38.0.
+
 - **Priority:** P3
 - **Source finding(s):** GB-F11 (audit-gui-b.md)
 - **What and why:** '<name> is in Ollama now. It will show up in Code Forge's model list.' Stella and Code Forge are separate programs; a user who only has Stella is told to verify the result in a program they may not own, and the sentence gives no Stella-side way to see the model is there. Fix: drop the Code Forge clause, or name where in Stella (or Ollama itself) the model shows up. (If this lands, task N47's CLI success sentence should match the trimmed wording.)
 - **Evidence:** shots/gui-b/52-put-in-ollama-done.png; stella/gui.py:10955-10958. Audit: audit-gui-b.md GB-F11.
 
 ### N63. A 'Make smaller' failure tells the user to 'pull the model' — Ollama's CLI word — and Stella offers no pull button in that flow
+
+**Status:** DONE in v0.38.0.
 
 - **Priority:** P3
 - **Source finding(s):** GB-F12 (audit-gui-b.md)
@@ -565,12 +581,16 @@ Each task gives: the title, the priority, what is wrong and why it matters, and 
 
 ### N64. The probe's status-bar refusal uses the internal project slug and a lowercase fragment instead of the display name and a full sentence
 
+**Status:** DONE in v0.38.0.
+
 - **Priority:** P3
 - **Source finding(s):** GB-F13 (audit-gui-b.md)
 - **What and why:** Pressing Run refusal probe before training answers in the status bar with 'project 'tool-calls' has no trained adapter yet. run training first, then probe' — the internal slug rather than the project's display name, and a lowercase fragment rather than a sentence. Everywhere else the window speaks in display names and full sentences. Fix: use the display name and a capitalised full sentence.
 - **Evidence:** shots/gui-b/43-probe-no-adapter.png; probe refusal path in stella/gui.py. Audit: audit-gui-b.md GB-F13.
 
 ### N65. The New Project dialog starts with the template already chosen and a bare 'OK' button
+
+**Status:** DONE in v0.38.0.
 
 - **Priority:** P3
 - **Source finding(s):** GB-F14 (audit-gui-b.md)
@@ -579,12 +599,16 @@ Each task gives: the title, the priority, what is wrong and why it matters, and 
 
 ### N66. The probe gate passes a saved result whose before/after total is missing entirely (damaged-file edge)
 
+**Status:** DONE in v0.38.0.
+
 - **Priority:** P3
 - **Source finding(s):** EN-F8 (audit-engine.md)
 - **What and why:** In probe_gate, a missing total in the saved probe results makes the 'incomplete result' check slip through (None == 0 is False), so a gate can pass on a result file that does not record how many prompts were even run. Reachable only through a damaged or hand-edited probe_results.json — the product's own writes always include the totals — which is why this is polish-tier, but the gate is the safety-critical reader and should fail closed. Fix: treat a missing or non-integer total as an incomplete result in probe_gate.
 - **Evidence:** engine probe1_refusal.py output (missing-total case passes); stella/probe.py probe_gate. Audit: audit-engine.md EN-F8.
 
 ### N67. The sleep forgetting threshold accepts nan or negative values, silently disabling or inverting the check while the report records it as a real check
+
+**Status:** DONE in v0.38.0.
 
 - **Priority:** P3
 - **Source finding(s):** EN-F9 (audit-engine.md)
@@ -593,12 +617,16 @@ Each task gives: the title, the priority, what is wrong and why it matters, and 
 
 ### N68. Validation loss is silently computed on at most the first 50 rows, and no report says the number is partial
 
+**Status:** DONE in v0.38.0.
+
 - **Priority:** P3
 - **Source finding(s):** EN-F10 (audit-engine.md)
 - **What and why:** evaluate_loss defaults to a 50-row limit and both callers (the training loop's validation and the sleep replay check) inherit it. With more than 50 new validation rows, the reported loss is the first 50 in file order — a fine engineering choice that is nowhere disclosed, so a user comparing two runs believes both numbers cover the whole validation set. Fix: say 'first 50 rows' wherever the number is shown or saved, or raise the cap for the replay check where the row count is the point.
 - **Evidence:** stella/train.py:2096 (evaluate_loss limit=50), :2691; stella/sleep.py replay_check. Audit: audit-engine.md EN-F10.
 
 ### N69. Whether real Ollama accepts the single-quoted FROM line Stella writes into every Modelfile is unprobed — every export to a folder with spaces rides on it
+
+**Status:** DONE in v0.38.0.
 
 - **Priority:** P3
 - **Source finding(s):** PI-F7 (audit-pipelines.md)

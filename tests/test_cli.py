@@ -1322,7 +1322,9 @@ def test_cli_train_preflight_refuses_malformed_dataset(
             "--dataset", str(bad))
     code = cli_mod.main(["train", "p1", "proj"])
     assert code == 1
-    assert "dataset line 2" in capsys.readouterr().err
+    # v0.38.0 (N61): the refusal names the bad line in plain
+    # words, not parser language.
+    assert "line 2 looks damaged" in capsys.readouterr().err
 
 
 def test_cli_train_preflight_warns_tiny_dataset(

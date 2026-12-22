@@ -32,7 +32,7 @@ from pathlib import Path
 from .autoconfig import compute_settings, measure_pc
 from .strengths import derived_role
 
-STELLA_VERSION = "0.37.0"
+STELLA_VERSION = "0.38.0"
 
 # Slug: lowercase letters, digits, dash, underscore. Must start alnum.
 # No dots, no slashes — a slug can never climb out of its directory.
@@ -896,8 +896,14 @@ class Store:
                 last_used if isinstance(last_used, str) else ""
             ),
         }
+        # v0.38.0 (N57): a brand-new profile's updated stamp is
+        # its created stamp. The Details facts line used to print
+        # "updated unknown" for a profile nobody had edited yet.
+        # An import's own updated stamp still wins, like created.
         if isinstance(updated, str) and updated:
             data["updated"] = updated
+        else:
+            data["updated"] = data["created"]
         (pdir / "projects").mkdir(parents=True, exist_ok=True)
         _write_json(pdir / "profile.json", data)
         return data

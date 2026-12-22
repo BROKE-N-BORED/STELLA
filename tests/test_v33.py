@@ -56,7 +56,7 @@ def _run_cli_subprocess(home, *args):
 
 
 # NOTE: the version tests moved to test_v34.py (test_version_is_0_37_0,
-# test_window_title_carries_version) — the version is 0.37.0 now.
+# test_window_title_carries_version) — the version is 0.38.0 now.
 
 
 @pytest.fixture()

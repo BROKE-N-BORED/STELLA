@@ -343,6 +343,28 @@ job, export it as a usable package.
   network before the slow step; and the README and the How
   to Use Bridge topic are brought up to date (the full
   record for every version is in CHANGELOG.md).
+- v0.38.0 review fixes, P3 first half (2026-12-21): the Hub
+  lookup posts a closing status when it finds nothing or
+  cannot reach Hugging Face; a new profile is stamped
+  updated at creation; the profile notes flap starts closed
+  and the report-cards list fits its rows; the repo field
+  example is a clearly fake "owner/model-name"; finish
+  cards swap to a past-tense title and a filled bar; a
+  damaged dataset names every bad line at once in plain
+  words; the Put in Ollama sentence ends at "is in Ollama
+  now." in the window and on the CLI; "pull the model"
+  becomes "download the model first" with the Download
+  model button named; the probe refusal uses the project's
+  display name in a full sentence; the New Project dialog
+  starts with no template picked and a "Create project"
+  button; the probe gate fails closed on a missing or
+  non-integer total; the sleep threshold refuses values
+  that are not real numbers or are below 0; validation
+  loss says when it covers only the first 50 rows, on
+  screen and in the saved reports; and the Modelfile path
+  is written unquoted, the form real Ollama v0.40.16
+  accepted for a folder with spaces in its path (the full
+  record for every version is in CHANGELOG.md).
 
 ## Install
 

@@ -43,11 +43,11 @@ def _run_cli(home, *args):
 
 
 def test_version_is_0_37_0(home):
-    """The version is 0.37.0 everywhere the CLI reports it."""
-    assert STELLA_VERSION == "0.37.0"
+    """The version is 0.38.0 everywhere the CLI reports it."""
+    assert STELLA_VERSION == "0.38.0"
     res = _run_cli(home, "--version")
     assert res.returncode == 0
-    assert "0.37.0" in res.stdout
+    assert "0.38.0" in res.stdout
 
 
 @pytest.fixture()
@@ -73,8 +73,8 @@ def window(qapp, seeded, settings):
 
 
 def test_window_title_carries_version(window):
-    """The window title carries STELLA 0.37.0."""
-    assert "0.37.0" in window.windowTitle()
+    """The window title carries STELLA 0.38.0."""
+    assert "0.38.0" in window.windowTitle()
 
 
 # -- name_taken: the replace check -----------------------------------
@@ -237,8 +237,7 @@ def test_export_finish_offers_put_it_in_ollama(
     modelfile = tmp_path / "Modelfile"
     assert seen == [("lfm3-tool-tool-calls", str(modelfile))]
     assert (
-        "lfm3-tool-tool-calls is in Ollama now. It will show up "
-        "in Code Forge's model list."
+        "lfm3-tool-tool-calls is in Ollama now."
     ) in window.statusBar().currentMessage()
 
 

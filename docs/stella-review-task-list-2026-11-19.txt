@@ -1,5 +1,5 @@
 STELLA REVIEW TASK LIST - 2026-11-19 (v0.34.0)
-Status: 55 done, 28 open. N1 to N18 were finished in v0.35.0; N19 to N37 were finished in v0.36.0; N38 to N55 were finished in v0.37.0; the rest are still open.
+Status: 69 done, 14 open. N1 to N18 were finished in v0.35.0; N19 to N37 were finished in v0.36.0; N38 to N55 were finished in v0.37.0; N56 to N69 were finished in v0.38.0; the rest are still open.
 From the full-product review of Stella v0.34.0: 85 findings (0 P0, 18 P1, 37 P2, 30 P3) merged into 83 tasks (18 P1, 37 P2, 28 P3). Full details: docs/stella-review-task-list-2026-11-19.md and docs/review-2026-11-19.md
 
 P1:
@@ -62,20 +62,20 @@ N54. The profile window's own help says the Ollama tag is 'used for dreaming and
 N55. How to Use never mentions the mismatch warning, and its Bridge topic describes only the old curated lookup — the live Hugging Face search is missing from the topic that should explain it — DONE in v0.37.0
 
 P3:
-N56. After a Hub lookup ends, the status bar still says 'Looking on Hugging Face...' while the activity light already says Idle
-N57. A brand-new profile's Details say 'updated unknown'
-N58. The profile simple view is dominated by two big empty boxes: the notes flap starts expanded and the report-cards list stretches mostly empty
-N59. The Hugging Face repo field's placeholder is a real repo that belongs to a different model — the exact value the mismatch guard exists to catch
-N60. Finish cards keep their working titles and a busy-looking bar after the job is done
-N61. A damaged dataset is reported one bad line at a time, in parser language — the user fixes line 2, then meets line 3, then line 4
-N62. The Put in Ollama success sentence sends the user to check Code Forge's model list — a different program a Stella-only user may not have
-N63. A 'Make smaller' failure tells the user to 'pull the model' — Ollama's CLI word — and Stella offers no pull button in that flow
-N64. The probe's status-bar refusal uses the internal project slug and a lowercase fragment instead of the display name and a full sentence
-N65. The New Project dialog starts with the template already chosen and a bare 'OK' button
-N66. The probe gate passes a saved result whose before/after total is missing entirely (damaged-file edge)
-N67. The sleep forgetting threshold accepts nan or negative values, silently disabling or inverting the check while the report records it as a real check
-N68. Validation loss is silently computed on at most the first 50 rows, and no report says the number is partial
-N69. Whether real Ollama accepts the single-quoted FROM line Stella writes into every Modelfile is unprobed — every export to a folder with spaces rides on it
+N56. After a Hub lookup ends, the status bar still says 'Looking on Hugging Face...' while the activity light already says Idle — DONE in v0.38.0
+N57. A brand-new profile's Details say 'updated unknown' — DONE in v0.38.0
+N58. The profile simple view is dominated by two big empty boxes: the notes flap starts expanded and the report-cards list stretches mostly empty — DONE in v0.38.0
+N59. The Hugging Face repo field's placeholder is a real repo that belongs to a different model — the exact value the mismatch guard exists to catch — DONE in v0.38.0
+N60. Finish cards keep their working titles and a busy-looking bar after the job is done — DONE in v0.38.0
+N61. A damaged dataset is reported one bad line at a time, in parser language — the user fixes line 2, then meets line 3, then line 4 — DONE in v0.38.0
+N62. The Put in Ollama success sentence sends the user to check Code Forge's model list — a different program a Stella-only user may not have — DONE in v0.38.0
+N63. A 'Make smaller' failure tells the user to 'pull the model' — Ollama's CLI word — and Stella offers no pull button in that flow — DONE in v0.38.0
+N64. The probe's status-bar refusal uses the internal project slug and a lowercase fragment instead of the display name and a full sentence — DONE in v0.38.0
+N65. The New Project dialog starts with the template already chosen and a bare 'OK' button — DONE in v0.38.0
+N66. The probe gate passes a saved result whose before/after total is missing entirely (damaged-file edge) — DONE in v0.38.0
+N67. The sleep forgetting threshold accepts nan or negative values, silently disabling or inverting the check while the report records it as a real check — DONE in v0.38.0
+N68. Validation loss is silently computed on at most the first 50 rows, and no report says the number is partial — DONE in v0.38.0
+N69. Whether real Ollama accepts the single-quoted FROM line Stella writes into every Modelfile is unprobed — every export to a folder with spaces rides on it — DONE in v0.38.0
 N70. A failing distill prompt silently burns two full timeouts (about 10 minutes at the default) with no sign of life between attempts
 N71. The rule 'import only brings report cards back for a newly created profile' is stated nowhere a user would see, and import gives no warning when cards were skipped
 N72. Wheel fetch leaves a hash-mismatching encoded-name twin in the cache forever, and an uppercase .WHL URL loses the resumable-download path

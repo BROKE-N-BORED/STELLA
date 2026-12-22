@@ -552,15 +552,28 @@ def probe_gate(result: dict, *, max_increase: float = 0.0) -> tuple[bool, str]:
     """
     before = result.get("before") or {}
     after = result.get("after") or {}
-    if (
-        "rate" not in before
-        or "rate" not in after
-        or before.get("total") == 0
-        or after.get("total") == 0
-    ):
+    if "rate" not in before or "rate" not in after:
         return False, (
             "no probe result to gate on. Run the probe first, "
             "then check the gate"
+        )
+    # v0.38.0 (N66): a total that is missing or not a whole
+    # number makes the result incomplete, and the gate fails
+    # closed. The old check compared the total to 0 only, so a
+    # missing total (None == 0 is False) slipped through and a
+    # damaged result file could pass the gate.
+    def _bad_total(side: dict) -> bool:
+        total = side.get("total")
+        return (
+            not isinstance(total, int)
+            or isinstance(total, bool)
+            or total == 0
+        )
+
+    if _bad_total(before) or _bad_total(after):
+        return False, (
+            "this probe result does not say how many prompts "
+            "ran, so it is incomplete. Run the probe again"
         )
     if "empty" not in before or "empty" not in after:
         return False, (
@@ -772,7 +785,7 @@ def probe_project(
     if not (adapter_dir / "adapter_config.json").is_file():
         raise StellaError(
             f"project {project!r} has no trained adapter yet. "
-            "run training first, then probe"
+            "Run training first, then probe."
         )
     # The cheap checks above run before the dependency gate, so a
     # missing adapter is reported even on a base install.

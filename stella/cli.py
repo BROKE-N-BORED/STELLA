@@ -1646,7 +1646,11 @@ def cmd_train(args) -> int:
                 return
             print(f"checkpoint saved: step {event['step']}", flush=True)
         elif kind == "val":
-            print(f"epoch {event['epoch']} validation loss {event['loss']:.4f}")
+            line = f"epoch {event['epoch']} validation loss {event['loss']:.4f}"
+            if event.get("val_loss_note"):
+                # v0.38.0 (N68): a partial number says so.
+                line += f" ({event['val_loss_note']})"
+            print(line)
         elif kind == "warning":
             print(f"Warning: {event.get('message', '')}")
         elif kind == "extending":
@@ -1830,10 +1834,9 @@ def cmd_export_gguf(args) -> int:
         print()
         # v0.37.0 (N47): the window's success sentence, word for
         # word, so the finished action reads the same everywhere.
-        print(
-            f"{result['ollama_name']} is in Ollama now. "
-            "It will show up in Code Forge's model list."
-        )
+        # v0.38.0 (N62): the sentence no longer sends the user to
+        # another program's model list; it ends at the fact.
+        print(f"{result['ollama_name']} is in Ollama now.")
         if output:
             print(output)
     return 0
@@ -1995,8 +1998,14 @@ def _fmt_loss(value) -> str:
 def cmd_sleep(args) -> int:
     import signal
 
-    from .sleep import sleep_project
+    from .sleep import sleep_project, validate_threshold
     from .train import TrainController
+
+    # v0.38.0 (N67): the threshold is refused here, before the
+    # store even opens, so a nan or negative value can never
+    # reach a cycle. sleep_project checks it again for its
+    # other callers.
+    validate_threshold(args.threshold)
 
     store = _store()
     controller = TrainController()
@@ -2043,18 +2052,26 @@ def cmd_sleep(args) -> int:
                 return
             print(f"checkpoint saved: step {event['step']}", flush=True)
         elif kind == "val":
-            print(f"epoch {event['epoch']} validation loss {event['loss']:.4f}")
+            line = f"epoch {event['epoch']} validation loss {event['loss']:.4f}"
+            if event.get("val_loss_note"):
+                # v0.38.0 (N68): a partial number says so.
+                line += f" ({event['val_loss_note']})"
+            print(line)
         elif kind == "warning":
             print(f"Warning: {event.get('message', '')}")
         elif kind == "replay":
             print("Replay check: old rows vs new adapter...")
         elif kind == "replay_done":
-            print(
+            line = (
                 f"old loss {_fmt_loss(event['old_loss_before'])} -> "
                 f"{_fmt_loss(event['old_loss_after'])}, "
                 f"new loss {_fmt_loss(event['new_loss'])}, "
                 f"{event['status']}"
             )
+            if event.get("loss_note"):
+                # v0.38.0 (N68): a partial number says so.
+                line += f" ({event['loss_note']})"
+            print(line)
         elif kind == "paused":
             print(f"Paused at step {event['step']}. Run sleep again to resume.")
         elif kind == "done":
@@ -2107,6 +2124,9 @@ def cmd_sleep(args) -> int:
     print(f"  old loss: {_fmt_loss(report['old_loss_before'])} -> "
           f"{_fmt_loss(report['old_loss_after'])} ({delta_text})")
     print(f"  new loss: {_fmt_loss(report['new_loss'])}")
+    if report.get("loss_note"):
+        # v0.38.0 (N68): the saved report's disclosure, printed.
+        print(f"  Loss numbers {report['loss_note']}.")
     if report["status"] == "DEGRADED":
         print(
             "  The new adapter forgot old rows. The cycle is saved "

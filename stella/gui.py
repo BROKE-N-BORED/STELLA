@@ -94,6 +94,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QRadioButton,
     QScrollArea,
+    QSizePolicy,
     QSpinBox,
     QSplitter,
     QTableWidget,
@@ -510,7 +511,7 @@ class NewProfileDialog(QDialog):
         self.type_edit = QLineEdit()
         self.type_edit.setPlaceholderText(
             "Or type a model name or Hugging Face repo, "
-            "like LiquidAI/LFM3-1.7B"
+            "like owner/model-name"
         )
         layout.addWidget(self.type_edit)
         self.name_note = QLabel("")
@@ -882,10 +883,14 @@ class TrainWorker(QThread):
         elif kind == "checkpoint":
             self.log.emit(f"checkpoint saved: step {event['step']}")
         elif kind == "val":
-            self.log.emit(
+            line = (
                 f"epoch {event['epoch']} validation loss "
                 f"{event['loss']:.4f}"
             )
+            if event.get("val_loss_note"):
+                # v0.38.0 (N68): a partial number says so.
+                line += f" ({event['val_loss_note']})"
+            self.log.emit(line)
         elif kind == "warning":
             # A run warning (T99: over-long examples cut short) goes
             # to the log like any other run line.
@@ -1009,10 +1014,14 @@ class SleepWorker(QThread):
         elif kind == "checkpoint":
             self.log.emit(f"checkpoint saved: step {event['step']}")
         elif kind == "val":
-            self.log.emit(
+            line = (
                 f"epoch {event['epoch']} validation loss "
                 f"{event['loss']:.4f}"
             )
+            if event.get("val_loss_note"):
+                # v0.38.0 (N68): a partial number says so.
+                line += f" ({event['val_loss_note']})"
+            self.log.emit(line)
         elif kind == "warning":
             self.log.emit(f"Warning: {event.get('message', '')}")
         elif kind == "replay":
@@ -1022,10 +1031,14 @@ class SleepWorker(QThread):
             after = event["old_loss_after"]
             new = event["new_loss"]
             fmt = lambda v: f"{v:.4f}" if v is not None else "n/a"
-            self.log.emit(
+            line = (
                 f"old loss {fmt(before)} -> {fmt(after)}, "
                 f"new loss {fmt(new)}, {event['status']}"
             )
+            if event.get("loss_note"):
+                # v0.38.0 (N68): a partial number says so.
+                line += f" ({event['loss_note']})"
+            self.log.emit(line)
         elif kind == "paused":
             self.log.emit(
                 f"Paused at step {event['step']}. Run sleep again to resume."
@@ -1474,6 +1487,9 @@ class JobCard(QFrame):
         layout.addWidget(self.action_btn)
         self._action = None
         self._action_pending = False
+        # v0.38.0 (N60): the past-tense title for the finish
+        # moment, set by start() when the caller names one.
+        self._finish_title: str | None = None
         self.setVisible(False)
         # The finish-moment timer (T145): a real timer, not a
         # singleShot, so start()/finish() can cancel a moment that
@@ -1487,6 +1503,7 @@ class JobCard(QFrame):
         self, title: str, determinate: bool,
         from_rect: QRect | None = None,
         reduced_motion: bool = False,
+        finish_title: str | None = None,
     ) -> None:
         """Show the card for a new job, with fresh state.
 
@@ -1501,6 +1518,7 @@ class JobCard(QFrame):
         self._moment_timer.stop()
         self._clear_action()
         self.setStyleSheet("")
+        self._finish_title = finish_title
         self.title_label.setText(title)
         self.status_label.setText("Starting...")
         self.cancel_btn.setEnabled(True)
@@ -1548,10 +1566,21 @@ class JobCard(QFrame):
         else:
             self.progress.setMaximum(0)
 
+    def _apply_finish_state(self) -> None:
+        """The finished look (v0.38.0, N60): the title swaps to
+        its past tense when start() named one, and the bar
+        stops and fills — a busy bar on a finished card reads
+        as still working."""
+        if self._finish_title:
+            self.title_label.setText(self._finish_title)
+        self.progress.setMaximum(100)
+        self.progress.setValue(100)
+
     def finish(self) -> None:
         self._stop_morph()
         self._moment_timer.stop()
         self._clear_action()
+        self._apply_finish_state()
         self.setStyleSheet("")
         self.setVisible(False)
 
@@ -1576,6 +1605,7 @@ class JobCard(QFrame):
             return
         self._moment_timer.stop()
         self.cancel_btn.setEnabled(False)
+        self._apply_finish_state()
         self.status_label.setText(summary)
         if action_text is not None:
             self._action = on_action
@@ -1756,6 +1786,12 @@ class ProfileWindow(QDialog):
         layout.addWidget(QLabel("Report cards"))
         self.cards_list = QListWidget()
         self.cards_list.setMinimumHeight(70)
+        # v0.38.0 (N58): the list never stretches past its rows
+        # (see _fit_cards_list_height) — one short row used to
+        # leave a tall empty box in the simple view.
+        self.cards_list.setSizePolicy(
+            QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed
+        )
         self.cards_list.itemDoubleClicked.connect(self._open_card)
         self.cards_list.currentItemChanged.connect(
             self._on_card_selected
@@ -1818,7 +1854,7 @@ class ProfileWindow(QDialog):
         self.tag_combo = QComboBox()
         self.tag_combo.setEditable(True)
         self.base_edit = QLineEdit()
-        self.base_edit.setPlaceholderText("LiquidAI/LFM3-1.7B")
+        self.base_edit.setPlaceholderText("owner/model-name")
         # Governing seat (T116): the seat this profile is bound
         # for, when set. Only the four governing seats are
         # offered; "(not bound)" is the unset state.
@@ -1861,7 +1897,7 @@ class ProfileWindow(QDialog):
             "",
             _help_label(
                 "Where training loads the base model from: a Hugging Face "
-                "repo like LiquidAI/LFM3-1.7B. Needed before you train. "
+                "repo like owner/model-name. Needed before you train. "
                 "It usually follows the tag above; it only differs when "
                 "the training weights live somewhere else."
             ),
@@ -1936,6 +1972,10 @@ class ProfileWindow(QDialog):
         # is for, what was learned about its base. They save with
         # the profile below — one Save path, not two.
         notes_section = CollapsibleSection("Profile notes")
+        # v0.38.0 (N58): the notes flap starts closed, like the
+        # Details flap — the simple view is for glancing at, and
+        # a tall empty notes box pushed everything else down.
+        notes_section.set_expanded(False)
         self.notes_edit = QPlainTextEdit()
         self.notes_edit.setMinimumHeight(80)
         notes_section.content_layout.addWidget(self.notes_edit)
@@ -2234,11 +2274,26 @@ class ProfileWindow(QDialog):
                 text += f" - {card['date']}"
             self.cards_list.addItem(text)
         self.cards_list.setVisible(bool(cards))
+        self._fit_cards_list_height()
         self.cards_empty_label.setVisible(not cards)
         self._card_strengths = strengths_from_cards(
             self._main.store, self._slug
         )
         self._on_card_selected()
+
+    def _fit_cards_list_height(self):
+        """Cap the report-cards list at its rows (v0.38.0,
+        N58): the height is the rows plus the frame, never the
+        whole window. Called whenever the rows change."""
+        rows = self.cards_list.count()
+        if rows == 0:
+            self.cards_list.setMaximumHeight(70)
+            return
+        row_height = self.cards_list.sizeHintForRow(0)
+        if row_height <= 0:
+            row_height = 24
+        frame = self.cards_list.frameWidth() * 2 + 4
+        self.cards_list.setMaximumHeight(rows * row_height + frame)
 
     def _on_card_selected(self, *_args):
         """A card was picked (or the list was rebuilt): the line
@@ -4890,8 +4945,11 @@ class NewProjectDialog(QDialog):
     """New project (T112): a name, and a template picker. The
     picker shows template names and plain-words descriptions only
     — never training settings (T16). The first entry is "No
-    template: start blank", and nothing is selected by default
-    beyond that blank start."""
+    template: start blank". v0.38.0 (N65): the picker starts
+    UNSET — nothing is selected until the user picks, and an
+    unset picker means the blank start, the same as picking the
+    first entry. The confirm button says what it does: "Create
+    project"."""
 
     def __init__(self, parent, templates):
         super().__init__(parent)
@@ -4915,6 +4973,14 @@ class NewProjectDialog(QDialog):
         self.template_combo.currentIndexChanged.connect(
             self._on_template_changed
         )
+        # v0.38.0 (N65): unset until picked. The placeholder is
+        # what an untouched picker shows; currentData() is None
+        # while unset, which template_name() already reads as
+        # the blank start.
+        self.template_combo.setPlaceholderText(
+            "Pick a template, or leave this unset to start blank"
+        )
+        self.template_combo.setCurrentIndex(-1)
         layout.addWidget(self.template_combo)
         self.description_label = QLabel("")
         self.description_label.setWordWrap(True)
@@ -4923,6 +4989,11 @@ class NewProjectDialog(QDialog):
             QDialogButtonBox.StandardButton.Ok
             | QDialogButtonBox.StandardButton.Cancel
         )
+        # v0.38.0 (N65): the button says what it does.
+        ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
+        if ok_button is not None:
+            ok_button.setText("Create project")
+        self.button_box = buttons
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -7271,6 +7342,7 @@ class MainWindow(QMainWindow):
             )
 
         self._start_job_worker(job, "Making a smaller copy", False,
+                               finish_title="Smaller copy done",
                                from_job="requant")
         self._train_log_line(f"Making a smaller copy of {tag}...")
 
@@ -7328,6 +7400,7 @@ class MainWindow(QMainWindow):
             return result
 
         self._start_job_worker(job, "Teaching a small model", True,
+                               finish_title="Teaching done",
                                from_job="distill")
         self._train_log_line(f"Asking {teacher} the prompts...")
 
@@ -7346,6 +7419,7 @@ class MainWindow(QMainWindow):
         self, job, title: str, determinate: bool,
         from_job: str | None = None,
         on_finished=None,
+        finish_title: str | None = None,
     ) -> bool:
         """Start a JobWorker job as a job card (T74): the card shows
         the title, the job's log lines become its live status, and
@@ -7375,6 +7449,7 @@ class MainWindow(QMainWindow):
                 self._job_button_rect(from_job) if from_job else None
             ),
             reduced_motion=reduced_motion(),
+            finish_title=finish_title,
         )
         self._job_worker.start()
         self._refresh_go()
@@ -7721,8 +7796,15 @@ class MainWindow(QMainWindow):
         if state == "found" and candidates:
             repo = self._offer_repo_candidates(slug, candidates, found=True)
         elif state == "offline":
+            # v0.38.0 (N56): a closing status line, so the bar
+            # does not sit on "Looking on Hugging Face..." after
+            # the activity light already says Idle.
+            self._say("Could not reach Hugging Face.")
             self._warn(OFFLINE_MESSAGE)
         else:
+            # v0.38.0 (N56): same closing line for the
+            # nothing-found ending.
+            self._say("Nothing found on Hugging Face for this model.")
             self._warn(UNKNOWN_MESSAGE)
         if after is not None:
             after(slug, repo)
@@ -10430,6 +10512,10 @@ class MainWindow(QMainWindow):
             # The card morphs out of the Train tile (T149).
             from_rect=self._job_button_rect("train"),
             reduced_motion=reduced_motion(),
+            finish_title=(
+                "Proof run done" if max_steps is not None and not resume
+                else "Training done"
+            ),
         )
         self._train_log_line(start_line)
         self.debug_log.action(
@@ -10680,6 +10766,7 @@ class MainWindow(QMainWindow):
             # The card morphs out of the Sleep tile (T149).
             from_rect=self._job_button_rect("sleep"),
             reduced_motion=reduced_motion(),
+            finish_title="Sleep done",
         )
         self._train_log_line("Starting sleep cycle...")
         self.debug_log.action(f"sleep started: {profile}/{project}")
@@ -10848,6 +10935,10 @@ class MainWindow(QMainWindow):
             f"Old loss: {fmt(report.get('old_loss_before'))} -> "
             f"{fmt(report.get('old_loss_after'))} ({delta_text})",
             f"New loss: {fmt(report.get('new_loss'))}",
+            *(
+                [f"Loss numbers {report['loss_note']}."]
+                if report.get("loss_note") else []
+            ),
             f"Threshold: {report.get('threshold', '')} "
             f"({'in-sample new val' if report.get('new_val_in_sample') else 'held-out new val'})",
         ]
@@ -10992,7 +11083,8 @@ class MainWindow(QMainWindow):
             self._refresh_checklist()
 
         self._start_job_worker(
-            job, "Exporting GGUF", True, on_finished=on_finished
+            job, "Exporting GGUF", True, on_finished=on_finished,
+            finish_title="Export done",
         )
         if estimate_text:
             self._train_log_line(
@@ -11083,10 +11175,12 @@ class MainWindow(QMainWindow):
             )
             if output:
                 ctx.log(output)
-            return (
-                f"{name} is in Ollama now. It will show up in "
-                "Code Forge's model list."
-            )
+            # v0.38.0 (N62): the sentence ends at the fact. It
+            # used to send the user to Code Forge's model list,
+            # a different program a Stella-only user may not
+            # have. The CLI says the same words (N47's sentence,
+            # updated to match).
+            return f"{name} is in Ollama now."
 
         def on_finished(ok, message):
             # The model list learns the new model, so a second
@@ -11097,6 +11191,7 @@ class MainWindow(QMainWindow):
         self._start_job_worker(
             job, "Putting it in Ollama", False,
             on_finished=on_finished,
+            finish_title="Put in Ollama done",
         )
         self._train_log_line(f"Putting {name} in Ollama...")
 
@@ -11121,6 +11216,14 @@ class MainWindow(QMainWindow):
             self._warn(str(exc))
             return
         informational = not is_governing_profile(prof)
+        # v0.38.0 (N64): the display name for the no-adapter
+        # refusal below — the status bar speaks in display
+        # names, never the internal slug.
+        try:
+            proj = self.store.get_project(profile, project)
+            project_display = proj.get("display_name") or project
+        except StellaError:
+            project_display = project
 
         def job(ctx):
             def on_event(event):
@@ -11140,11 +11243,24 @@ class MainWindow(QMainWindow):
                         f"of {event['total']}."
                     )
 
-            result = probe_project(
-                self.store, profile, project,
-                informational=informational,
-                on_event=on_event, should_stop=ctx.is_cancelled,
-            )
+            try:
+                result = probe_project(
+                    self.store, profile, project,
+                    informational=informational,
+                    on_event=on_event, should_stop=ctx.is_cancelled,
+                )
+            except StellaError as exc:
+                # v0.38.0 (N64): the no-adapter refusal reaches
+                # the status bar in the project's display name,
+                # as a capitalised full sentence — not the
+                # engine's slug-and-fragment line.
+                if "has no trained adapter yet" in str(exc):
+                    raise StellaError(
+                        f"Project {project_display} has no trained "
+                        "adapter yet. Train it first, then run "
+                        "the probe."
+                    ) from exc
+                raise
             before = result["before"]
             after = result["after"]
             summary = (
@@ -11176,6 +11292,7 @@ class MainWindow(QMainWindow):
         started = self._start_job_worker(
             job, "Refusal probe", True,
             on_finished=self._on_probe_finished,
+            finish_title="Refusal probe done",
         )
         if not started:
             self._probe_job_key = None
