@@ -1,0 +1,82 @@
+STELLA task list from the full product review of 2026-12-22 (build v0.39.0)
+Status: all 72 tasks are OPEN. None have been started.
+83 findings from nine area audits, folded into 72 tasks. No P0 emergencies.
+The detailed list with evidence for every task is in stella-review-task-list-2026-12-22.md.
+
+IMPORTANT (P1, 8 tasks)
+S1. The refusal probe gate never checks sleep or checkpoint adapters
+S2. Chat can set a repo and start a big download on the model's word alone
+S3. A report card for the wrong model is trusted on profiles with no Ollama tag
+S4. Requant reads Ollama manifests from the old folder layout, and its vision guard can be bypassed
+S5. The dataset check counts the split with default settings, and the estimate loads the whole dataset
+S6. val_fraction is never validated by the engine settings check
+S7. A base test run goes green while real training is never exercised
+S8. The version pin set is scattered, hand-updated, and already incomplete
+
+CORRECTNESS AND POLISH (P2, 29 tasks)
+S9. Requant's overwrite check asks a different Ollama than the one it creates in
+S10. A distill run that kept nothing can still report success
+S11. The weights download size estimate always comes back empty, so the disk check and percentage progress never happen
+S12. A dry run ignores resume, checkpoint, and already-trained state
+S13. A dry run reaches for the network before checking the dataset, and quiet does not quiet the library warnings
+S14. A normal Ollama profile reads as broken on the main screen
+S15. Picking Sleep, Make smaller, or Teach a small model changes nothing the user can see
+S16. Opening New Project throws an exception inside the window code every time
+S17. The Trash window cuts off the sentence about automatic deletion
+S18. Error text from servers and from Stella's own tools reaches chat unscrubbed
+S19. Chat's failed-step note is dropped on some exits and misses some failure wordings
+S20. The repeated-step dedupe only works inside one model reply
+S21. The distill retry announcement is emitted but no screen shows it
+S22. The bridge command never falls back to the live Hugging Face lookup
+S23. The live hub lookup can offer a vision variant for a plain text tag
+S24. Distill saves the teacher's thinking traces as training answers
+S25. Cloning a project silently turns auto settings into manual settings
+S26. Exporting a profile silently leaves a damaged project out of the package
+S27. The profiles list prints the Ollama tag under the word base
+S28. Answering No at a destructive prompt prints no JSON document
+S29. Export commands print a package size before a refusal
+S30. Doctor check messages and script help texts hand the user a terminal instead of the double-click
+S31. Uninstall never mentions the Hugging Face weights cache, and the pip cache is silently kept under --yes
+S32. The training install finish message recommends a command that may not exist yet
+S33. The probe gate accepts any prompt count and any prompts version
+S34. Validation loss tokenizes the whole validation set and only then applies its cap
+S35. Fixed-time waits after cancel are the test suite's main fragility
+S36. The gui test marker covers only one file, so the GUI suite cannot be run or skipped as a group
+S37. Two modules are genuinely thin on tests, and the desktop validation tests can skip to green
+
+NICE TO HAVE (P3, 35 tasks)
+S38. Argument errors print no JSON document in --json mode
+S39. Long-running commands' own help lists --json, which they then refuse
+S40. create-project help states defaults the program does not use
+S41. Three refusal messages for the same missing adapter use three different wordings
+S42. prune-checkpoints reports 0 checkpoints and 2 folders left alone in the same breath
+S43. bridge --json drops the guidance the plain answer gives
+S44. chat --model never checks the tag before the first message
+S45. The train command names the wrong missing thing when the profile does not exist
+S46. A dry run that says the run will not fit still exits 0
+S47. The hub lookup reports a slow Hugging Face as unreachable
+S48. write_modelfile does not guard system or template text against triple quotes (latent)
+S49. In the strengths merge, a newer result with no timestamp never replaces an older timestamped one
+S50. A real OST speed result file is listed as a file Stella does not read
+S51. A profile made from a Hugging Face repo never gets strengths or a derived role
+S52. A freshly cloned project contains a notes backup for notes nobody wrote
+S53. Profile rows end with a bare question mark that nothing on screen explains
+S54. The session header shows the dataset as a full file path
+S55. The Settings window opens with every section already unfolded
+S56. Epoch is shown on the main screen and never explained
+S57. First run shows list controls for a list that does not exist yet
+S58. The guide and README state things the product does not do
+S59. A slow Ollama is reported as not answering
+S60. Plan approval wording misfires at the edges both ways
+S61. The chat-model picker cannot offer models beyond the curated lists
+S62. The install receipt tells the user to send it to Arlo
+S63. The broken-venv install error tells a no-terminal user to fix it with rm -rf
+S64. Install can leave a broken desktop icon behind, and claims the desktop icon works before the trust step is checked
+S65. A damaged probe result crashes probe-results, and informational results print a misleading 0/0
+S66. An interrupted sleep cycle is invisible: resume ignores --dream silently and sleep-status never mentions it
+S67. The replay check silently changes its before baseline when the previous cycle is gone
+S68. The dreaming-skipped message leaks a raw library error
+S69. The shipped docs folder is mostly internal audit history, and the README status log reads out of order
+S70. The pytest timeout is very loose and CI has no job-level backstop
+S71. There is no coverage measurement anywhere, and the obvious measurement is blind to subprocess tests
+S72. Two version test files kept an old, weaker window fixture
