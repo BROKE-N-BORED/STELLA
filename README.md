@@ -343,6 +343,23 @@ job, export it as a usable package.
   network before the slow step; and the README and the How
   to Use Bridge topic are brought up to date (the full
   record for every version is in CHANGELOG.md).
+- v0.40.0 review fixes, P1 batch (2026-12-22): the
+  refusal-probe gate at export checks the adapter actually
+  being exported, so a sleep or checkpoint adapter needs its
+  own passed probe (the probe command can probe one with
+  --from-sleep or --from-checkpoint); a chat repo offer is
+  honoured only in the next turn and only on the user's own
+  yes or naming of the repo; report cards are model-checked
+  on profiles with no Ollama tag, using the profile's base
+  model; requant reads both Ollama manifest layouts, so the
+  vision guard covers models pulled by current Ollama, and
+  a missing model file is reported as not found rather than
+  not installed; the dataset check splits with the project's
+  own settings and the estimate no longer loads every row;
+  val_fraction is validated before a run; a base test run
+  states its training-stack skip count separately; and one
+  central version pin test covers every version surface
+  (the full record for every version is in CHANGELOG.md).
 - v0.39.0 review fixes, P3 second half (2026-12-21): a
   distill retry announces itself before the second try;
   importing over an existing profile warns that the

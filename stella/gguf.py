@@ -892,7 +892,10 @@ def export_gguf(
     # profiles pass through untouched.
     from .probe import require_passed_probe
 
-    require_passed_probe(store, profile, project)
+    # v0.40.0 (S1): the gate checks the adapter being exported,
+    # not always the main one — a sleep or checkpoint adapter
+    # needs a passed probe recorded against itself.
+    require_passed_probe(store, profile, project, adapter_dir=adapter_dir)
     dest = Path(dest).expanduser()
     dest.mkdir(parents=True, exist_ok=True)
     gguf_name = f"{project}-{quant.lower().replace('_', '-')}.gguf"

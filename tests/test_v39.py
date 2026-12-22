@@ -53,11 +53,12 @@ def _run_cli_input(home, args, text_input):
 # -- Version --------------------------------------------------------
 
 
-def test_version_is_0_39_0(home):
-    assert STELLA_VERSION == "0.39.0"
+def test_version_is_current(home):
+    # v0.40.0 (S8): derived from STELLA_VERSION, not a literal.
+    assert STELLA_VERSION
     res = run_cli(home, "--version")
     assert res.returncode == 0
-    assert "0.39.0" in res.stdout
+    assert STELLA_VERSION in res.stdout
 
 
 # -- N70: distill retry announces itself ------------------------------
@@ -579,7 +580,7 @@ def test_launcher_is_executable_in_tree(name):
 
 def test_format_example_version_is_current():
     text = (ROOT / "docs" / "FORMAT.md").read_text(encoding="utf-8")
-    assert '"stella_version": "0.39.0"' in text
+    assert f'"stella_version": "{STELLA_VERSION}"' in text
 
 
 def test_howto_chat_topic_says_loss_number():

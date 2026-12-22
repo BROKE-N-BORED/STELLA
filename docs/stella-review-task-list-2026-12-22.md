@@ -1,6 +1,6 @@
 # STELLA review task list, 2026-12-22 (review 3, build v0.39.0)
 
-Status: all 72 tasks are OPEN. None have been started.
+Status: 8 of 72 tasks are DONE (S1-S8, in v0.40.0); 64 tasks are OPEN.
 Source: 83 findings from the nine area audits of 2026-12-22, folded into
 72 tasks (11 findings folded into a sibling task that fixes the same
 defect). Every task states how it preserves Stella's purpose and
@@ -12,6 +12,7 @@ The coverage map at the end proves every finding is covered exactly once.
 
 ## S1 (P1): The refusal probe gate never checks sleep or checkpoint adapters
 Covers: SP-F1.
+Status: DONE in v0.40.0.
 Problem: the GGUF export gate (stella/gguf.py:893-895) always calls require_passed_probe for the main project adapter, even when the export source is a sleep cycle adapter (gguf.py:857-859) or a checkpoint adapter. A governing seat's sleep adapter trained after a passed probe exports with no probe of that adapter ever run. Proven live on scratch data: a sleep adapter newer than the passing result still returned "Gate passed". The How to Use Governing seats topic promises this cannot happen.
 Fix: make the gate adapter-aware. Record which adapter a probe result covers (path and mtime) and require the passed probe to cover the adapter being exported; otherwise refuse in plain words naming the step that probes it.
 Done when: exporting a sleep or checkpoint adapter with no probe recorded against that adapter refuses in plain words, a probe recorded against it passes, and the main-adapter behaviour is unchanged.
@@ -19,6 +20,7 @@ Purpose: strengthens the probe as the safety gate for governing seats; sleep and
 
 ## S2 (P1): Chat can set a repo and start a big download on the model's word alone
 Covers: CH-F1.
+Status: DONE in v0.40.0.
 Problem: the pending repo offer in chat (stella/chat_agent.py:603, 1329-1353) never expires and is honoured whenever the model itself sends confirm: true, in any later turn, whatever the user actually said. Probe: offer shown in turn 1, user asked an unrelated question in turn 2, the model confirmed on its own, and Stella stored meta-llama/Llama-3.2-1B and began fetching weights. The N9 fix only closed the "no offer was ever shown" case.
 Fix: honour a repo confirm only in the turn immediately after the offer, and only when the user's own message in that turn approves or names the repo (the approval test the plan flow already uses). Clear the pending offer at the end of any turn that does not confirm it.
 Done when: the probe above ends with nothing stored and no download started, while a genuine user yes in the next turn still sets the repo and downloads.
@@ -26,6 +28,7 @@ Purpose: the offer, ask, confirm flow stays exactly as designed; it only gains t
 
 ## S3 (P1): A report card for the wrong model is trusted on profiles with no Ollama tag
 Covers: PP-F1, PP-F5.
+Status: DONE in v0.40.0.
 Problem: the card parser takes its model hint only from ollama_tag (stella/report_cards.py:391); with no tag the model check is skipped entirely (lines 238-245), so any model's card reads as this profile's own. Repo profiles (a normal creation path in the GUI and chat) have no tag. Probe: a real minicpm OST card attached to an LFM3 repo profile was listed as "OST tested this model" and its weakness shown as the LFM3 profile's own measured result. Same family, smaller hole: in list-shaped cards, a row with no model named is credited to the profile while the same row alone is refused (lines 275-282).
 Fix: when there is no tag, derive the matching hint from the profile's base identity (base_ref mapped through the slug and bridge knowledge Stella already keeps). When neither tag nor base names a model, list the card as stored and unread. In the list branch, skip rows whose model is missing as well as rows whose model differs, when a hint exists.
 Done when: a wrong-model card on a tagless repo profile lists as not-for-this-model in every card shape, the profile's own genuine cards still inform its strengths, and unattributed list rows no longer count as evidence.
@@ -33,6 +36,7 @@ Purpose: report cards still inform strengths and every shape still attaches, lis
 
 ## S4 (P1): Requant reads Ollama manifests from the old folder layout, and its vision guard can be bypassed
 Covers: GX-F1.
+Status: DONE in v0.40.0.
 Problem: stella/requant.py:116 and 176-179 build manifest paths under manifests/registry.ollama.ai, but Ollama v0.40.16 writes under manifests-v2/ollama.com. Proven live: the manifest lookup returned None for a model the private Ollama had just created; resolution survived only through the ollama show fallback, and without ollama on PATH the same installed model was refused as "not installed". Worse, the R5 vision guard's projector check (requant.py:481-486) reads only the old layout, so a projector-style vision model pulled with current Ollama passes both vision checks and can be requanted with its vision parts silently dropped.
 Fix: read both manifest layouts in the blob lookup and the projector check; when both the manifest and the modelfile fallback fail, say the model file could not be found and name what was tried, instead of claiming the model is not installed.
 Done when: a model created by current Ollama is found by the manifest path, a projector-style vision model in the new layout is refused by the vision guard, and the not-installed message only appears for models that are truly absent.
@@ -40,6 +44,7 @@ Purpose: keeps requant working on current Ollama and restores the vision protect
 
 ## S5 (P1): The dataset check counts the split with default settings, and the estimate loads the whole dataset into memory
 Covers: TE-F1, TE-F4.
+Status: DONE in v0.40.0.
 Problem: check_dataset (stella/train.py:772) takes no settings and calls stream_dataset_info with the hard coded defaults (val_fraction 0.1, seed 42, train.py:827), while the run and the estimate split with the project's own values. Exercised: a project stored with val_fraction 0.5 and seed 7 showed 17 train / 3 validation on screen while the estimate and the run split 11 / 9. The window prints the check counts as the split the user will get (gui.py:3183, 9928). Separately, estimate_run loads every row with load_dataset (train.py:1637) although the streaming path already computes the counts and character totals it needs, so previewing a very large dataset on an 8 GB PC holds every row in memory.
 Fix: resolve the project's effective settings inside check_dataset the way estimate_run does and pass val_fraction and seed through; take the estimate's counts, split sizes and character totals from stream_dataset_info instead of load_dataset.
 Done when: for a project with non-default val_fraction and seed, the check, the estimate and the run all report the same split, and a dry run over a large dataset no longer holds its rows in memory.
@@ -47,6 +52,7 @@ Purpose: changes no training behaviour; the display becomes honest about the run
 
 ## S6 (P1): val_fraction is never validated by the engine settings check
 Covers: TE-F2.
+Status: DONE in v0.40.0.
 Problem: RUN_SETTING_RULES (stella/train.py:129-140) omits val_fraction although its header says it re-checks every numeric setting the engine reads. A hand-edited project.json with val_fraction "banana" made estimate_run and train_project crash with a bare ValueError that never names the setting; val_fraction 5.0 silently split 1 train / 3 validation, against the stored rule that at most half may be held out.
 Fix: add val_fraction to RUN_SETTING_RULES with the engine's own bounds (a float, finite, 0.0 to 0.5 to match the stored rule), so validate_run_settings refuses a bad value with a StellaError naming the setting, as it already does for learning_rate. Pin it with a parametrized bad-settings test.
 Done when: banana, NaN, 5.0, -1.0 and None are each refused in plain words naming val_fraction before anything loads, and valid values split exactly as before.
@@ -54,6 +60,7 @@ Purpose: the backend still picks and runs every setting; the existing plain-word
 
 ## S7 (P1): A base test run goes green while real training is never exercised
 Covers: TS-F2.
+Status: DONE in v0.40.0.
 Problem: 68 of the 72 skips in a base suite run are the torch-gated tests: the real training loop, real probe runs, sleep and dream cycles with a real model. Coverage confirms the training loop body (train.py 2784-3104) is unhit in a base run. The summary line "2243 passed, 72 skipped" gives no signal that the skipped tests are the product's core verb. The CI full-stack job exists but does not block the base result.
 Fix: make the skip visible as a verdict. run_tests.sh and the release checklist print and require the training-stack count separately, and the shipped TEST-REPORT states the full-stack totals from the CI train job next to the base totals. Keep the importorskip pattern; base installs still run.
 Done when: a base run's summary states plainly how many training-stack tests were skipped and did not run, and a release report cannot be written without the full-stack numbers beside the base numbers.
@@ -61,6 +68,7 @@ Purpose: training is Stella's core function; this makes the suite prove it where
 
 ## S8 (P1): The version pin set is scattered, hand-updated, and already incomplete
 Covers: TS-F1.
+Status: DONE in v0.40.0.
 Problem: the current-version literal is pinned by hand in six test files with no discovery list, the same hand process that missed five pins at v0.37.0. The README status pin (test_v37.py:605-618) stops at v0.37.0 and never asserts v0.38.0 or v0.39.0; no test pins the CHANGELOG at all; four pin tests are still named test_version_is_0_37_0 while asserting 0.39.0.
 Fix: one central pin test that derives the expected version from stella.model.STELLA_VERSION and checks every version-bearing surface: CLI output, window title, README status list including the current version, CHANGELOG top heading, and the docs/FORMAT.md example. Rename the stale test functions to version-neutral names.
 Done when: forgetting the README entry or the CHANGELOG heading for a new version fails the suite, and the pin tests are findable by one search.

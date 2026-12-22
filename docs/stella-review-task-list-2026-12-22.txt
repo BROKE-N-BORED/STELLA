@@ -1,17 +1,17 @@
 STELLA task list from the full product review of 2026-12-22 (build v0.39.0)
-Status: all 72 tasks are OPEN. None have been started.
+Status: 8 of 72 tasks are DONE (S1-S8, in v0.40.0); 64 tasks are OPEN.
 83 findings from nine area audits, folded into 72 tasks. No P0 emergencies.
 The detailed list with evidence for every task is in stella-review-task-list-2026-12-22.md.
 
 IMPORTANT (P1, 8 tasks)
-S1. The refusal probe gate never checks sleep or checkpoint adapters
-S2. Chat can set a repo and start a big download on the model's word alone
-S3. A report card for the wrong model is trusted on profiles with no Ollama tag
-S4. Requant reads Ollama manifests from the old folder layout, and its vision guard can be bypassed
-S5. The dataset check counts the split with default settings, and the estimate loads the whole dataset
-S6. val_fraction is never validated by the engine settings check
-S7. A base test run goes green while real training is never exercised
-S8. The version pin set is scattered, hand-updated, and already incomplete
+S1. The refusal probe gate never checks sleep or checkpoint adapters — DONE in v0.40.0
+S2. Chat can set a repo and start a big download on the model's word alone — DONE in v0.40.0
+S3. A report card for the wrong model is trusted on profiles with no Ollama tag — DONE in v0.40.0
+S4. Requant reads Ollama manifests from the old folder layout, and its vision guard can be bypassed — DONE in v0.40.0
+S5. The dataset check counts the split with default settings, and the estimate loads the whole dataset — DONE in v0.40.0
+S6. val_fraction is never validated by the engine settings check — DONE in v0.40.0
+S7. A base test run goes green while real training is never exercised — DONE in v0.40.0
+S8. The version pin set is scattered, hand-updated, and already incomplete — DONE in v0.40.0
 
 CORRECTNESS AND POLISH (P2, 29 tasks)
 S9. Requant's overwrite check asks a different Ollama than the one it creates in

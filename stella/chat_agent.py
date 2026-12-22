@@ -601,6 +601,19 @@ class ChatAgent:
         # model's own tool call, with no offer ever shown, sets
         # nothing.
         self._pending_repo_offer: tuple[str, list[str]] | None = None
+        # v0.40.0 (S2): a repo confirm is honoured only in the
+        # turn immediately after the offer, and only when the
+        # user's own message in that turn approves or names the
+        # repo. The reply serial numbers each reply() turn; the
+        # offer records the serial of the turn that made it. An
+        # offer a later turn does not confirm is cleared. (Direct
+        # call_tool use, outside any reply turn, keeps the N9
+        # round-trip: offer, then confirm.)
+        self._reply_serial = 0
+        self._repo_offer_serial: int | None = None
+        self._in_reply = False
+        self._turn_user_text = ""
+        self._turn_cleaned = ""
         # Streaming state (T76): the plain words streamed by the
         # most recent model call, so the window knows what is
         # already on screen and does not show it twice.
@@ -875,7 +888,39 @@ class ChatAgent:
 
     # -- the loop ---------------------------------------------------
     def reply(self, user_text: str) -> str:
-        """One user message in, one plain-words reply out."""
+        """One user message in, one plain-words reply out.
+
+        v0.40.0 (S2): the wrapper numbers the turn and records
+        the user's own words, so a repo confirm inside the turn
+        can be checked against them (see _bridge_no_repo). A
+        pending repo offer from an older turn than the one just
+        before this is cleared here — a turn that did not confirm
+        it ends it."""
+        self._reply_serial += 1
+        self._in_reply = True
+        self._turn_user_text = user_text
+        self._turn_cleaned = user_text.strip().lower()
+        if (
+            self._pending_repo_offer is not None
+            and self._repo_offer_serial is not None
+            and self._repo_offer_serial <= self._reply_serial - 2
+        ):
+            self._pending_repo_offer = None
+            self._repo_offer_serial = None
+        try:
+            return self._reply_turn(user_text)
+        finally:
+            self._in_reply = False
+
+    def _user_confirms_repo(self, repo: str) -> bool:
+        """The user's own message in this turn approves, or names
+        the repo being confirmed (S2). The approval test is the
+        plan flow's own (_is_approval)."""
+        if _is_approval(self._turn_cleaned):
+            return True
+        return bool(repo) and repo.lower() in self._turn_user_text.lower()
+
+    def _reply_turn(self, user_text: str) -> str:
         self._cancelled = False
         self.last_streamed_plain = ""
         # R106: the token count is per reply — a new turn starts
@@ -1334,11 +1379,36 @@ class ChatAgent:
                     # would loop forever.
                     repo = pending[1][0]
                 if repo and repo in pending[1] and repo in names:
+                    # v0.40.0 (S2): inside a reply turn, the
+                    # confirm counts only when the offer was made
+                    # in the turn just before this one AND the
+                    # user's own message in this turn approves or
+                    # names the repo. The model's confirm flag on
+                    # its own — in the offer's own turn, in a
+                    # later turn, or under an unrelated user
+                    # message — stores nothing, and the offer is
+                    # cleared rather than left on the table.
+                    if self._in_reply and not (
+                        self._repo_offer_serial
+                        == self._reply_serial - 1
+                        and self._user_confirms_repo(repo)
+                    ):
+                        self._pending_repo_offer = None
+                        self._repo_offer_serial = None
+                        return (
+                            "I have not heard a yes from you for "
+                            f"{repo} yet, so I have not set "
+                            "anything. If you want that repo, say "
+                            "yes or name it, and I will set it "
+                            "then."
+                        )
                     self._pending_repo_offer = None
+                    self._repo_offer_serial = None
                     self.store.update_profile(profile, base_ref=repo)
                     return None
         if len(candidates) == 1:
             self._pending_repo_offer = (profile, list(names))
+            self._repo_offer_serial = self._reply_serial
             candidate = candidates[0]
             if found:
                 return (
@@ -1351,6 +1421,7 @@ class ChatAgent:
                 f"{candidate['repo']} ({candidate['source']}). {after}"
             )
         self._pending_repo_offer = (profile, list(names))
+        self._repo_offer_serial = self._reply_serial
         if found:
             lines = ["Stella found these on Hugging Face for this model:"]
         else:

@@ -56,7 +56,7 @@ import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .model import StellaError
+from .model import StellaError, slug_from_model
 
 REPORT_CARDS_DIRNAME = "report-cards"
 
@@ -179,7 +179,30 @@ def _model_block(block) -> dict | None:
     }
 
 
-def _pick_model(blocks: list[dict], tag_hint: str | None) -> dict | None:
+def _hint_matcher(hints) -> tuple[set, set]:
+    """The names a card's model may go by, as (names, slugs):
+    every hint lowercased, plus each hint's slug form
+    (slug_from_model), so a model named by its Ollama tag and
+    the same model named by its Hugging Face repo id match each
+    other (v0.40.0, S3)."""
+    names = {
+        h.strip().lower() for h in hints if h and str(h).strip()
+    }
+    slugs = {slug_from_model(name) for name in names}
+    return names, slugs
+
+
+def _model_matches(model: str, names: set, slugs: set) -> bool:
+    """True when a card's model name is one of the hint names,
+    or slugs to the same slug as one of them."""
+    cleaned = (model or "").strip().lower()
+    if not cleaned:
+        return False
+    return cleaned in names or slug_from_model(cleaned) in slugs
+
+
+def _pick_model(blocks: list[dict], tag_hint: str | None,
+                model_hints=None) -> dict | None:
     """The one model block to use: the entry whose model matches
     the profile's tag. When a tag hint is given, a block for a
     different model is never used, however many blocks the file
@@ -188,10 +211,10 @@ def _pick_model(blocks: list[dict], tag_hint: str | None) -> dict | None:
     a multi-model file with no hint is not guessed."""
     if not blocks:
         return None
-    wanted = (tag_hint or "").strip().lower()
-    if wanted:
+    names, slugs = _hint_matcher([tag_hint, *(model_hints or [])])
+    if names:
         for block in blocks:
-            if block["model"].strip().lower() == wanted:
+            if _model_matches(block["model"], names, slugs):
                 return block
         return None
     if len(blocks) == 1:
@@ -211,7 +234,8 @@ def _tested_date(model_block: dict, generated=None) -> datetime | None:
     return tested
 
 
-def parse_ost_card(path, tag_hint: str | None = None) -> dict | None:
+def parse_ost_card(path, tag_hint: str | None = None,
+                   model_hints=None) -> dict | None:
     """An OST report card file as {'model', 'overall',
     'templates', 'tested'}, or None when the file is not an OST
     card for this model (not OST-shaped, a multi-model file with
@@ -246,9 +270,12 @@ def parse_ost_card(path, tag_hint: str | None = None) -> dict | None:
                 # shape too - the shape OST actually writes. A
                 # file for a different model is not this model's
                 # card, however it was attached.
-                wanted = (tag_hint or "").strip().lower()
-                file_model = str(data.get("model") or "").strip().lower()
-                if wanted and file_model != wanted:
+                names, slugs = _hint_matcher(
+                    [tag_hint, *(model_hints or [])]
+                )
+                if names and not _model_matches(
+                    str(data.get("model") or ""), names, slugs
+                ):
                     return None
                 return {
                     "model": str(data.get("model") or ""),
@@ -279,15 +306,19 @@ def parse_ost_card(path, tag_hint: str | None = None) -> dict | None:
         # A list of per-template result files.
         merged: dict[str, tuple[float, int, datetime | None]] = {}
         model = ""
-        wanted = (tag_hint or "").strip().lower()
+        names, slugs = _hint_matcher([tag_hint, *(model_hints or [])])
         for item in data:
             if not isinstance(item, dict):
                 continue
             # v0.35.0 (N3): rows for a different model never
-            # merge into this model's card.
-            if wanted:
-                item_model = str(item.get("model") or "").strip().lower()
-                if item_model and item_model != wanted:
+            # merge into this model's card. v0.40.0 (S3): a row
+            # with NO model named is skipped too when a hint
+            # exists — the single-file shape already refuses an
+            # unnamed model, so a list row must not be credited
+            # to the profile either.
+            if names:
+                item_model = str(item.get("model") or "")
+                if not _model_matches(item_model, names, slugs):
                     continue
             got = _template_entry(item)
             template_id = item.get("template")
@@ -306,7 +337,7 @@ def parse_ost_card(path, tag_hint: str | None = None) -> dict | None:
             blocks.append(
                 {"model": model, "overall": None, "templates": merged}
             )
-    picked = _pick_model(blocks, tag_hint)
+    picked = _pick_model(blocks, tag_hint, model_hints)
     if picked is None:
         return None
     picked["tested"] = _tested_date(picked, generated)
@@ -375,6 +406,34 @@ def _card_line(kind: str, parsed: dict | None) -> str:
     return "Stored here. Stella does not read it."
 
 
+def _profile_model_hints(profile_data: dict) -> list[str]:
+    """Every name this profile's base model goes by, for matching
+    report cards (v0.40.0, S3).
+
+    The Ollama tag when the profile has one (the only hint older
+    versions used). With no tag, the hint comes from the
+    profile's base identity: the base_ref itself, plus every
+    Ollama tag the bridge map (ollama_bridge.KNOWN_BRIDGE) ties
+    to that repo — so a repo profile matches its cards by tag or
+    by repo id. When neither names a model, the list is empty
+    and cards list as stored and unread, as before."""
+    tag = (profile_data.get("ollama_tag") or "").strip()
+    if tag:
+        return [tag]
+    base_ref = (profile_data.get("base_ref") or "").strip()
+    if not base_ref:
+        return []
+    hints = [base_ref]
+    try:
+        from .ollama_bridge import KNOWN_BRIDGE
+    except Exception:  # noqa: BLE001 - hints are best effort
+        return hints
+    for known_tag, repo, _source in KNOWN_BRIDGE:
+        if repo.strip().lower() == base_ref.lower():
+            hints.append(known_tag)
+    return hints
+
+
 def list_report_cards(store, profile: str) -> list[dict]:
     """Every card attached to this profile, newest first: each
     {'name', 'path', 'size_bytes', 'date', 'kind', 'line',
@@ -389,6 +448,11 @@ def list_report_cards(store, profile: str) -> list[dict]:
     except StellaError:
         return []
     tag = (profile_data.get("ollama_tag") or "").strip()
+    # S3: with no tag, the matching hint is derived from the
+    # profile's base identity instead of skipping the model
+    # check entirely (any model's card used to read as this
+    # profile's own on a repo profile).
+    hints = _profile_model_hints(profile_data)
     folder = report_cards_dir(store, profile)
     if not folder.is_dir():
         return []
@@ -403,7 +467,14 @@ def list_report_cards(store, profile: str) -> list[dict]:
             ).replace(tzinfo=None)
         except OSError:
             continue
-        parsed = parse_ost_card(item, tag_hint=tag or None)
+        # S3: when neither the tag nor the base names a model,
+        # there is nothing to match a card against, so the card
+        # is listed as stored and unread rather than credited to
+        # whatever model it happens to name.
+        parsed = (
+            parse_ost_card(item, tag_hint=tag or None, model_hints=hints)
+            if hints else None
+        )
         if parsed is not None:
             kind = "ost"
             tested = parsed.get("tested") or mtime

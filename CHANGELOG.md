@@ -1,5 +1,68 @@
 # Changelog
 
+## v0.40.0 - 2026-12-22
+
+The P1 batch (S1 to S8) of the review finish run from the
+full product review of 2026-12-22: eight places where a
+safety check, a confirmation, or a count did not cover what
+it claimed to cover. No capability is removed; each fix makes
+an existing promise true.
+
+- The refusal-probe gate at GGUF export is now adapter-aware.
+  A probe result records which adapter it covered (its path
+  and when its files were written), and exporting a sleep
+  cycle adapter or a checkpoint adapter requires a passed
+  probe recorded against that adapter. The probe command
+  gained --from-sleep and --from-checkpoint so those adapters
+  can be probed, and the refusal names that step. The main
+  adapter's gate works exactly as before.
+- In chat, a repo offer is honoured only in the turn right
+  after the offer, and only when the user's own message in
+  that turn says yes or names the repo. A confirm flag from
+  the model in any other turn stores nothing and clears the
+  offer, so a model can no longer set a repo and start a
+  large download on its own word.
+- Report cards are now model-checked on profiles with no
+  Ollama tag: the matching hint is derived from the profile's
+  base model (its repo id and the bridge's tag knowledge), so
+  another model's card lists as not for this model in every
+  card shape. List-shaped cards no longer credit rows that
+  name no model. When neither the tag nor the base names a
+  model, the card lists as stored and unread.
+- Requant reads both Ollama manifest layouts: the current
+  manifests-v2/ollama.com layout and the older
+  manifests/registry.ollama.ai one, in the blob lookup and in
+  the vision guard's projector check, so a vision model
+  pulled by current Ollama is refused again instead of being
+  requanted with its vision parts dropped. When Ollama says
+  a model is installed but its file cannot be found, the
+  error says so and names what was tried; the not-installed
+  message is kept for models that are truly absent.
+- The dataset check now splits with the project's own
+  val_fraction and seed, resolved the way the estimate
+  resolves them, so the check, the estimate, and the run all
+  report the same split. The estimate takes its counts,
+  split sizes, and character totals from the streaming pass
+  instead of loading every row into memory.
+- val_fraction is validated by the engine settings check
+  with the stored rule's own bounds (a number, finite, 0.0
+  to 0.5), so a hand-edited project file with a bad value is
+  refused in plain words naming val_fraction before anything
+  loads.
+- A base test run now states its training-stack skip count
+  separately: run_tests.sh prints how many training-stack
+  tests were skipped and did not run, and fails when the
+  training stack is installed but its tests still skipped.
+  TEST-REPORT.md carries the full-stack totals from the CI
+  train job next to the base totals.
+- The version pins are now one central test that derives the
+  expected version from the program itself and checks every
+  version-bearing surface: the CLI output, the window title,
+  the README status list, the CHANGELOG top heading, and
+  the docs/FORMAT.md example. The scattered hand-updated
+  pins in the older test files now derive from the same
+  source, and the stale pin test names are version-neutral.
+
 ## v0.39.0 - 2026-12-21
 
 The second half of the P3 polish fixes from the full-product

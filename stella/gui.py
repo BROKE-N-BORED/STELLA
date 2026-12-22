@@ -10996,6 +10996,30 @@ class MainWindow(QMainWindow):
             from_sleep = picked[1]
         elif picked is not None:
             from_checkpoint = picked
+        # v0.40.0 (S1): when a sleep or checkpoint adapter is
+        # picked, the gate checks THAT adapter's probe, the same
+        # check the engine runs — refused here, before the folder
+        # pick, with the same plain words.
+        if from_sleep is not None or from_checkpoint is not None:
+            project_dir = self.store.project_dir(profile, project)
+            if from_sleep is not None:
+                picked_adapter = (
+                    project_dir / "sleep" / f"cycle-{from_sleep}"
+                    / "adapter"
+                )
+            else:
+                picked_adapter = (
+                    project_dir / "checkpoints"
+                    / f"step-{from_checkpoint}"
+                )
+            try:
+                require_passed_probe(
+                    self.store, profile, project,
+                    adapter_dir=picked_adapter,
+                )
+            except StellaError as exc:
+                self._warn(str(exc))
+                return
         estimate_text = None
         try:
             from .gguf import estimate_export, format_export_estimate

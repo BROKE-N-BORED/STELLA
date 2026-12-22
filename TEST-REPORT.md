@@ -1,3 +1,55 @@
+# STELLA v0.40.0 — Test Report
+
+The P1 batch (S1 to S8) of the review finish run from the
+full product review of 2026-12-22. Eight fixes, each making
+an existing promise true; no capability removed. The
+per-task record is in CHANGELOG.md.
+
+## Suite
+
+Both runs below are the same 2,349 tests, run in chunks on
+the build machine (a single-process run of the whole suite
+was OOM-killed by this VM at about 97 percent; the chunks
+are the record).
+
+- Base suite: 2,276 passed, 72 skipped, 1 failed. The one
+  failure is test_install_training_button_disabled_while_
+  job_runs in test_gui.py, the known cancel-timing flake: it
+  flips pass/fail run to run on the untouched v0.39.0 tree
+  in this VM too (checked both ways, solo and under load).
+  Of the 72 skipped, 68 are training-stack tests skipped
+  and did not run on a base install — the count run_tests.sh
+  now prints and requires separately (S7).
+- Full-stack suite (CI train job): 2,337 passed, 4 skipped,
+  8 failed, measured locally with the training stack
+  installed (the same suite the CI train job runs; the GUI
+  chunk has no training-gated tests, so its base-run result
+  stands for both). Every failure was checked against the
+  untouched v0.39.0 tree in the same environment and fails
+  there identically: six training-install tests in
+  test_installer.py run the real install script with real
+  pip downloads, which this VM's network cannot complete;
+  test_export_gguf_warns_before_merge needs about 7.4 GB of
+  free RAM and this VM had about 1.5 GB free; and the known
+  GUI cancel-timing flake above. No failure is caused by
+  this batch. 68 training-stack tests skipped in the base
+  run ran here; the 4 remaining skips are tool-availability
+  skips (desktop-file-validate and shellcheck are not
+  installed on this VM; CI's lint job covers them).
+
+## What was verified beyond the suite
+
+- S4 against the real Ollama binary (v0.40.16) on a private
+  store and port: a model created by that binary lands in
+  manifests-v2/ollama.com, and the fixed lookup resolves it
+  from the manifest; an absent model keeps the plain
+  not-installed words.
+- run_tests.sh: the training-stack counter was run against
+  this build's own base-run results and counts 68, matching
+  the suite's skip reasons.
+
+(The v0.34.0 report follows, kept as history.)
+
 # STELLA v0.34.0 — Test Report
 
 One click puts an exported model in Ollama. After a GGUF

@@ -173,17 +173,46 @@ def _split_tag(tag: str) -> tuple[str, str, str]:
     return registry, rest, version
 
 
+# v0.40.0 (S4): current Ollama (v0.40.x) writes manifests under
+# manifests-v2/<host>, with the default registry's host spelled
+# ollama.com; older Ollama wrote manifests/registry.ollama.ai.
+# Both layouts are read, in both orders of preference: new first,
+# then the old one, so models pulled by either generation resolve.
+NEW_LAYOUT_HOST = "ollama.com"
+
+
+def _manifest_paths(tag: str, models_dir: Path) -> list[Path]:
+    """Every manifest path a tag may live at, across both Ollama
+    store layouts (v0.40.0, S4)."""
+    registry, name, version = _split_tag(tag)
+    new_host = NEW_LAYOUT_HOST if registry == DEFAULT_REGISTRY else registry
+    return [
+        models_dir / "manifests-v2" / new_host / name / version,
+        models_dir / "manifests" / registry / name / version,
+    ]
+
+
+def _read_manifest(tag: str, models_dir: Path) -> dict | None:
+    """The tag's manifest dict from either layout, or None when
+    no readable manifest exists in any of them."""
+    for manifest in _manifest_paths(tag, models_dir):
+        if not manifest.is_file():
+            continue
+        try:
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(data, dict):
+            return data
+    return None
+
+
 def _manifest_blob(tag: str, models_dir: Path) -> Path | None:
     """Find the GGUF blob for a tag via its Ollama manifest."""
-    registry, name, version = _split_tag(tag)
-    manifest = models_dir / "manifests" / registry / name / version
-    if not manifest.is_file():
+    data = _read_manifest(tag, models_dir)
+    if data is None:
         return None
-    try:
-        data = json.loads(manifest.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    layers = data.get("layers") if isinstance(data, dict) else None
+    layers = data.get("layers")
     if not isinstance(layers, list):
         return None
     for layer in layers:
@@ -481,23 +510,27 @@ def gguf_has_vision(path: Path) -> bool:
 def _manifest_has_projector(tag: str, models_dir: Path) -> bool:
     """True when the tag's Ollama manifest carries a projector
     layer — the model's vision parts, in a blob of their own.
-    False when the manifest is missing or unreadable."""
-    registry, name, version = _split_tag(tag)
-    manifest = models_dir / "manifests" / registry / name / version
-    if not manifest.is_file():
-        return False
-    try:
-        data = json.loads(manifest.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
-    layers = data.get("layers") if isinstance(data, dict) else None
-    if not isinstance(layers, list):
-        return False
-    return any(
-        isinstance(layer, dict)
-        and layer.get("mediaType") == PROJECTOR_MEDIA_TYPE
-        for layer in layers
-    )
+    False when the manifest is missing or unreadable. Both store
+    layouts are read (v0.40.0, S4): a projector model pulled by
+    current Ollama lives only in the new layout, and reading only
+    the old one let it slip past the vision guard."""
+    for manifest in _manifest_paths(tag, models_dir):
+        if not manifest.is_file():
+            continue
+        try:
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        layers = data.get("layers") if isinstance(data, dict) else None
+        if not isinstance(layers, list):
+            continue
+        if any(
+            isinstance(layer, dict)
+            and layer.get("mediaType") == PROJECTOR_MEDIA_TYPE
+            for layer in layers
+        ):
+            return True
+    return False
 
 
 def model_is_vision(
@@ -513,18 +546,65 @@ def model_is_vision(
     return gguf_has_vision(blob)
 
 
+def _ollama_lists_tag(tag: str) -> bool:
+    """True when `ollama list` names this tag (v0.40.0, S4): the
+    model IS installed as far as Ollama itself is concerned, even
+    when Stella cannot find its file. False when Ollama is
+    missing, errors, or does not list the tag."""
+    ollama = shutil.which("ollama")
+    if ollama is None:
+        return False
+    try:
+        proc = subprocess.run(
+            [ollama, "list"], capture_output=True, text=True, timeout=30,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    if proc.returncode != 0:
+        return False
+    wanted = tag.strip().lower()
+    if ":" not in wanted.rsplit("/", 1)[-1]:
+        wanted += ":latest"
+    for line in proc.stdout.splitlines():
+        fields = line.split()
+        if fields and fields[0].strip().lower() == wanted:
+            return True
+    return False
+
+
 def resolve_model_blob(tag: str, models_dir: Path | None = None) -> Path:
     """Find the GGUF file for an installed Ollama tag.
 
-    Manifest first, `ollama show --modelfile` as the fallback.
-    Raises StellaError when the model is not installed or the file
-    is not a GGUF file.
+    Manifest first (both store layouts, v0.40.0 S4), `ollama show
+    --modelfile` as the fallback. Raises StellaError when the
+    model is not installed or the file is not a GGUF file. When
+    Ollama itself says the model is installed (or a manifest
+    names it) but no file can be found, the error says the model
+    file could not be found and names what was tried — the
+    not-installed words are kept for models that are truly
+    absent.
     """
     models_dir = Path(models_dir) if models_dir else ollama_models_dir()
     blob = _manifest_blob(tag, models_dir)
     if blob is None:
         blob = _modelfile_blob(tag)
     if blob is None:
+        manifest_seen = any(
+            path.is_file() for path in _manifest_paths(tag, models_dir)
+        )
+        if manifest_seen or _ollama_lists_tag(tag):
+            tried = ", ".join(
+                str(path) for path in _manifest_paths(tag, models_dir)
+            )
+            raise StellaError(
+                f"Stella could not find the model file for {tag!r}. "
+                f"It looked in Ollama's manifest folders ({tried}) "
+                "and asked Ollama for the model's file with "
+                f"`ollama show {tag} --modelfile`, and none of "
+                "those named a file that is there. The model "
+                "looks installed, so its download may be damaged: "
+                "remove it in Ollama and download it again."
+            )
         raise StellaError(
             f"Ollama does not have a model called {tag!r} installed "
             "on this PC. Check the tag, or download the model "

@@ -1890,10 +1890,35 @@ def cmd_probe(args) -> int:
             elif event.get("phase") == "after":
                 print("Probing after tuning...", flush=True)
 
+    # v0.40.0 (S1): --from-sleep / --from-checkpoint probe that
+    # adapter instead of the main one, so its passed result is
+    # recorded against the adapter an export will use.
+    probe_adapter = None
+    if getattr(args, "from_sleep", None) is not None and getattr(
+        args, "from_checkpoint", None
+    ) is not None:
+        print(
+            "pick one adapter to probe: a sleep cycle "
+            "(--from-sleep) or a checkpoint (--from-checkpoint), "
+            "not both",
+            file=sys.stderr,
+        )
+        return 1
+    if getattr(args, "from_sleep", None) is not None:
+        probe_adapter = (
+            store.project_dir(args.profile, args.project)
+            / "sleep" / f"cycle-{args.from_sleep}" / "adapter"
+        )
+    elif getattr(args, "from_checkpoint", None) is not None:
+        probe_adapter = (
+            store.project_dir(args.profile, args.project)
+            / "checkpoints" / f"step-{args.from_checkpoint}"
+        )
     result = probe_project(
         store, args.profile, args.project,
         informational=informational,
         on_event=on_event,
+        adapter_dir=probe_adapter,
     )
     if _as_json(args):
         # T172: the structured form — the whole probe result
@@ -3479,6 +3504,15 @@ def build_parser() -> argparse.ArgumentParser:
         "governing seat: a failed gate exits 3. Without it, a "
         "non-governing profile probes informationally.",
     )
+    p.add_argument("--from-checkpoint", type=int, default=None,
+                   help="probe the adapter in checkpoints/step-N "
+                   "instead of the final adapter, and record the "
+                   "result against that adapter")
+    p.add_argument("--from-sleep", type=int, default=None,
+                   help="probe a sleep cycle's adapter "
+                   "(sleep/cycle-N/adapter) instead of the final "
+                   "adapter, and record the result against that "
+                   "adapter")
     p.set_defaults(func=cmd_probe)
 
     p = _cmd(

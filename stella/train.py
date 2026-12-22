@@ -136,6 +136,12 @@ RUN_SETTING_RULES = {
     "checkpoint_steps": ("int", 0, None),
     "warmup_steps": ("int", 0, None),
     "seed": ("int", None, None),
+    # v0.40.0 (S6): val_fraction was read by the engine (the split)
+    # but never re-checked here, so a hand-edited project.json with
+    # "banana", NaN, or 5.0 reached the split and crashed or split
+    # against the stored rule. The bounds are the stored rule's own
+    # (model.SETTING_RULES): a float, finite, 0.0 to 0.5.
+    "val_fraction": ("float", 0.0, 0.5),
 }
 
 _RUN_DEFAULTS = {
@@ -148,6 +154,7 @@ _RUN_DEFAULTS = {
     "checkpoint_steps": 50,
     "warmup_steps": 5,
     "seed": 42,
+    "val_fraction": 0.1,
 }
 
 
@@ -823,8 +830,29 @@ def check_dataset(store: Store, profile: str, project: str,
             "line_errors": line_errors,
             "path": str(path),
         }
+    # v0.40.0 (S5): the split counts must be the split the run
+    # will actually use, so the project's own effective settings
+    # are resolved the way estimate_run resolves them and their
+    # val_fraction + seed go through to the streaming count. The
+    # old call took the hard-coded defaults (0.1 / 42), so a
+    # project stored with 0.5 / 7 displayed a different split
+    # than the estimate and the run produced. A settings value
+    # that cannot be read falls back to the default here — this
+    # check never raises; the run's own validation (S6) refuses
+    # a bad val_fraction in plain words before anything loads.
+    val_fraction, seed = 0.1, 42
     try:
-        info = stream_dataset_info(path)
+        effective = _effective_settings_for_estimate(
+            store, profile, project
+        )
+        val_fraction = float(effective.get("val_fraction", 0.1))
+        seed = int(effective.get("seed", 42))
+    except Exception:  # noqa: BLE001 - a display check never raises
+        val_fraction, seed = 0.1, 42
+    try:
+        info = stream_dataset_info(
+            path, val_fraction=val_fraction, seed=seed
+        )
     except StellaError as exc:
         return {**empty, "status": "invalid", "error": str(exc),
                 "path": str(path)}
@@ -1634,16 +1662,22 @@ def estimate_run(
         if not dataset_ref:
             raise _no_dataset_error(project, cli=cli)
         data_path = resolve_dataset_ref(store, profile, project, dataset_ref)
-    examples, info = load_dataset(data_path)
-    train_examples, val_examples = split_dataset(
-        examples,
-        float(settings.get("val_fraction", 0.1)),
-        int(settings.get("seed", 42)),
+    # v0.40.0 (S5): the counts, split sizes and character totals
+    # come from the streaming pass, which computes exactly what
+    # load_dataset + split_dataset computed (the same content-hash
+    # split rule) without holding every row in memory — previewing
+    # a very large dataset on an 8 GB PC no longer preloads it.
+    info = stream_dataset_info(
+        data_path,
+        val_fraction=float(settings.get("val_fraction", 0.1)),
+        seed=int(settings.get("seed", 42)),
     )
+    train_count = info["train"]
+    val_count = info["val"]
     steps_per_epoch = max(
         1,
         math.ceil(
-            len(train_examples)
+            train_count
             / (
                 int(settings.get("batch_size", 1))
                 * int(settings.get("grad_accum", 8))
@@ -1669,14 +1703,13 @@ def estimate_run(
         total_steps=total_steps,
         checkpoint_steps=int(settings.get("checkpoint_steps", 50)),
     )
-    total_chars = (
-        info["avg_prompt_chars"] + info["avg_completion_chars"]
-    ) * len(examples)
     # R24: the fit answer counts the dataset too — the run-time
     # check (check_dataset_fit) always did, so an estimate that
     # ignored it said "fits" for runs the guard then refused.
+    # The token total is the streaming pass's own (exact character
+    # totals, not an average-times-count reconstruction).
     dataset_bytes = estimate_dataset_bytes(
-        info.get("bytes", 0), total_chars // CHARS_PER_TOKEN
+        info.get("bytes", 0), info["est_tokens"]
     )
     total_bytes = estimate_bytes + dataset_bytes
     return {
@@ -1690,11 +1723,11 @@ def estimate_run(
         "steps": total_steps,
         "disk_bytes": disk_bytes,
         "time_note": _rough_time_note(total_steps),
-        "dataset_count": len(examples),
+        "dataset_count": info["count"],
         "dataset_format": info["format"],
-        "est_tokens": total_chars // CHARS_PER_TOKEN,
-        "train_examples": len(train_examples),
-        "val_examples": len(val_examples),
+        "est_tokens": info["est_tokens"],
+        "train_examples": train_count,
+        "val_examples": val_count,
         "trainable_params": trainable,
         "base_bytes": meta["base_bytes"],
     }

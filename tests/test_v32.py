@@ -53,7 +53,7 @@ def window(qapp, seeded, settings):
 
 
 # NOTE: the version tests moved to test_v34.py (test_version_is_0_37_0,
-# test_window_title_carries_version) — the version is 0.39.0 now.
+# test_window_title_carries_version) — the version is the current one now.
 
 
 # -- fixtures: the real OST formats ---------------------------------

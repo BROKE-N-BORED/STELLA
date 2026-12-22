@@ -63,8 +63,9 @@ def window(qapp, seeded, settings):
 # -- Version --------------------------------------------------------
 
 
-def test_version_is_0_37_0(home):
-    assert STELLA_VERSION == "0.39.0"
+def test_version_is_current(home):
+    # v0.40.0 (S8): derived from STELLA_VERSION, not a literal.
+    assert STELLA_VERSION
     env = dict(os.environ)
     env["STELLA_HOME"] = str(home)
     res = subprocess.run(
@@ -72,7 +73,7 @@ def test_version_is_0_37_0(home):
         cwd=ROOT, env=env, capture_output=True, text=True, timeout=60,
     )
     assert res.returncode == 0
-    assert "0.39.0" in res.stdout
+    assert STELLA_VERSION in res.stdout
 
 
 # -- N37 + N36: the Hub lookup offerable check and failure state ----

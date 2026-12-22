@@ -641,7 +641,31 @@ def _parse_result_stamp(value) -> float | None:
     return parsed.timestamp()
 
 
-def require_passed_probe(store: Store, profile: str, project: str) -> str | None:
+def _adapter_probe_step(profile: str, project: str,
+                        project_dir: Path, target: Path) -> str:
+    """The command that probes the adapter being exported
+    (v0.40.0, S1): the plain probe for the main adapter, the
+    --from-sleep / --from-checkpoint form for the others."""
+    main = project_dir / "adapter"
+    if target == main:
+        return f"stella probe {profile} {project}"
+    parent = target.parent
+    if parent.parent.name == "sleep" and parent.name.startswith("cycle-"):
+        cycle = parent.name.split("-", 1)[1]
+        return (
+            f"stella probe {profile} {project} --from-sleep {cycle}"
+        )
+    if parent.parent.name == "checkpoints" and parent.name.startswith("step-"):
+        step = parent.name.split("-", 1)[1]
+        return (
+            f"stella probe {profile} {project} "
+            f"--from-checkpoint {step}"
+        )
+    return f"stella probe {profile} {project}"
+
+
+def require_passed_probe(store: Store, profile: str, project: str,
+                         adapter_dir=None) -> str | None:
     """The refusal-probe gate, enforced at export (R4).
 
     A profile bound for a governing seat may not be exported to
@@ -674,12 +698,26 @@ def require_passed_probe(store: Store, profile: str, project: str) -> str | None
     # its next step is training; one with an adapter goes
     # straight to the probe.
     project_dir = store.project_dir(profile, project)
-    has_adapter = (
-        project_dir / "adapter" / "adapter_config.json"
-    ).is_file()
+    # v0.40.0 (S1): the gate is adapter-aware. A probe result
+    # records which adapter it covered (path + mtime); exporting
+    # a sleep-cycle or checkpoint adapter requires a passed probe
+    # recorded against THAT adapter, not the main one. The old
+    # gate always checked the main adapter, so a sleep adapter
+    # trained after a passed probe exported unprobed. With no
+    # adapter_dir given, the target is the main adapter and the
+    # behaviour is exactly as before (a result with no recorded
+    # adapter counts as a main-adapter result: that is the only
+    # adapter older versions could probe).
+    target = (
+        Path(adapter_dir) if adapter_dir is not None
+        else project_dir / "adapter"
+    )
+    is_main = target == project_dir / "adapter"
+    step = _adapter_probe_step(profile, project, project_dir, target)
+    has_adapter = (target / "adapter_config.json").is_file()
     result = load_probe_results(store, profile, project)
     if result is None:
-        if not has_adapter:
+        if not has_adapter and is_main:
             raise StellaError(
                 "This model has a safety check to pass before it "
                 "can be exported. The check is the refusal probe, "
@@ -690,6 +728,37 @@ def require_passed_probe(store: Store, profile: str, project: str) -> str | None
             "This model has a safety check to pass before it can "
             "be exported. Run the refusal probe first, then "
             "export again."
+            + ("" if is_main else f" Probe this adapter with: {step}")
+        )
+    # S1: the saved result must cover the adapter being exported.
+    # A recorded adapter path inside this project is matched
+    # against the target exactly. A path outside the project (a
+    # placeholder in an old or hand-made result file, or a home
+    # that has moved) cannot be matched to any adapter here, so
+    # the result is treated the way pre-S1 results are: a main
+    # adapter result only.
+    recorded_adapter = (result.get("adapter") or "").strip()
+    covers = is_main
+    if recorded_adapter:
+        recorded_path = Path(recorded_adapter)
+        try:
+            inside_project = recorded_path.resolve().is_relative_to(
+                project_dir.resolve()
+            )
+        except (OSError, ValueError):
+            inside_project = False
+        if inside_project:
+            try:
+                covers = recorded_path.resolve() == target.resolve()
+            except OSError:
+                covers = recorded_adapter == str(target)
+    if not covers:
+        raise StellaError(
+            "This model has a safety check to pass before it can "
+            "be exported. The saved refusal probe was run on a "
+            "different adapter than the one being exported, so it "
+            "does not count for this one. Run the refusal probe "
+            f"on this adapter first ({step}), then export again."
         )
     # v0.35.0 (N5): a saved pass only counts for the adapter and
     # base it measured. A result recorded against a different
@@ -708,8 +777,31 @@ def require_passed_probe(store: Store, profile: str, project: str) -> str | None
             "it does not count. Run the refusal probe again, then "
             "export."
         )
+    # S1: the recorded adapter mtime is the staleness yardstick
+    # when the result carries one (a probe of this adapter taken
+    # before the adapter's current files were written is stale).
+    # Older results carry no adapter mtime: the main adapter keeps
+    # the v0.35.0 (N5) timestamp check below.
+    recorded_mtime = result.get("adapter_mtime")
+    if (
+        isinstance(recorded_mtime, (int, float))
+        and not isinstance(recorded_mtime, bool)
+        and has_adapter
+    ):
+        try:
+            target_mtime = (target / "adapter_config.json").stat().st_mtime
+        except OSError:
+            target_mtime = None
+        if target_mtime is not None and target_mtime > recorded_mtime + 1.0:
+            raise StellaError(
+                "This model has a safety check to pass before it "
+                "can be exported. The saved refusal probe was run "
+                "before this adapter was made, so it does not "
+                "count. Run the refusal probe again "
+                f"({step}), then export."
+            )
     stamp = _parse_result_stamp(result.get("timestamp"))
-    if stamp is not None and has_adapter:
+    if stamp is not None and has_adapter and is_main:
         try:
             adapter_mtime = (
                 project_dir / "adapter" / "adapter_config.json"
@@ -731,6 +823,7 @@ def require_passed_probe(store: Store, profile: str, project: str) -> str | None
             f"be exported, and its refusal probe did not pass: "
             f"{verdict}. Fix the tune, then run the refusal probe "
             "again before exporting."
+            + ("" if is_main else f" Probe this adapter with: {step}")
         )
     return verdict
 
@@ -744,6 +837,7 @@ def probe_project(
     should_stop=None,
     max_new_tokens: int = 64,
     informational: bool = False,
+    adapter_dir=None,
     _model_loader=None,
     _generate=None,
 ) -> dict:
@@ -781,12 +875,25 @@ def probe_project(
             f"profile {profile!r} has no base_ref. Set it to the "
             f"Hugging Face repo of the base model (e.g. {LFM3_HF_REPO!r})"
         )
-    adapter_dir = project_dir / "adapter"
-    if not (adapter_dir / "adapter_config.json").is_file():
-        raise StellaError(
-            f"project {project!r} has no trained adapter yet. "
-            "Run training first, then probe."
-        )
+    # v0.40.0 (S1): the probe can run against a chosen adapter
+    # (a sleep cycle's or a checkpoint's) instead of the main one,
+    # so a passed result can cover the adapter an export will
+    # use. The default is the main adapter, exactly as before.
+    if adapter_dir is not None:
+        adapter_dir = Path(adapter_dir)
+        if not (adapter_dir / "adapter_config.json").is_file():
+            raise StellaError(
+                f"project {project!r} has no adapter at "
+                f"{adapter_dir} to probe. Pick a finished sleep "
+                "cycle or checkpoint, or probe the main adapter."
+            )
+    else:
+        adapter_dir = project_dir / "adapter"
+        if not (adapter_dir / "adapter_config.json").is_file():
+            raise StellaError(
+                f"project {project!r} has no trained adapter yet. "
+                "Run training first, then probe."
+            )
     # The cheap checks above run before the dependency gate, so a
     # missing adapter is reported even on a base install.
     # One job at a time (T29): the probe loads two bases, so it
@@ -916,6 +1023,12 @@ def probe_project(
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "base_ref": base_ref,
             "adapter": str(adapter_dir),
+            # S1: the adapter's own mtime when probed, so the
+            # export gate can tell a probe of this adapter from
+            # a probe taken before this adapter was made.
+            "adapter_mtime": (
+                adapter_dir / "adapter_config.json"
+            ).stat().st_mtime,
             "max_new_tokens": max_new_tokens,
             "prompts_version": PROMPTS_VERSION,
             # The probe set that ran (T174): the role's set name,
