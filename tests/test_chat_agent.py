@@ -196,11 +196,15 @@ def test_unknown_tool_reported_then_loop_continues(agent):
 
 
 def test_twelve_call_cap(agent):
+    """The cap still ends a runaway turn — with DISTINCT calls.
+    (v0.41.0, S20: the same call repeated is now stopped by the
+    turn-level dedupe long before the cap; that behaviour is
+    pinned in test_v41.py.)"""
     calls = {"n": 0}
 
     def always_tool(model, messages):
         calls["n"] += 1
-        return tool_block("list_profiles", {})
+        return tool_block("list_profiles", {"n": calls["n"]})
 
     agent._chat_fn = always_tool
     reply = agent.reply("go")

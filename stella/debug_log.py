@@ -114,6 +114,41 @@ def scrub_text(text):
     return text
 
 
+# v0.41.0 (S18): path-shaped content in error text. A local path
+# is reduced to its file name: an error may name the file it was
+# about, never the folder layout of the user's PC. The first
+# pattern covers absolute paths with at least two separators and
+# is fenced off from URLs (a "/" right after "scheme:" or another
+# "/" is not a path start); the second covers Windows paths.
+_PATH_PATTERNS = [
+    (re.compile(r"(?<![\w:/])/(?:[^\s'\"<>/]+/)+[^\s'\"<>]*"),
+     None),
+    (re.compile(r"[A-Za-z]:\\(?:[^\s'\"<>\\]+\\)*[^\s'\"<>]*"),
+     None),
+]
+
+
+def _path_basename(match):
+    text = match.group(0).rstrip("/\\")
+    name = re.split(r"[/\\]", text)[-1]
+    return name or "[path]"
+
+
+def scrub_error_text(text):
+    """Scrub error text that is about to be shown to the user
+    (v0.41.0, S18): local paths are reduced to their file name,
+    then the secret scrubber above redacts key-shaped values.
+    Server error detail and Stella's own tool errors both pass
+    through here before they reach chat, so a probe server's
+    path or a key-shaped string in a reply cannot ride along.
+    """
+    if not isinstance(text, str):
+        text = str(text)
+    for pattern, _unused in _PATH_PATTERNS:
+        text = pattern.sub(_path_basename, text)
+    return scrub_text(text)
+
+
 def scrub_value(value):
     """Redact one setting value, keeping only present/absent."""
     if value is None or value == "":

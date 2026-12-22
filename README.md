@@ -343,6 +343,28 @@ job, export it as a usable package.
   network before the slow step; and the README and the How
   to Use Bridge topic are brought up to date (the full
   record for every version is in CHANGELOG.md).
+- v0.41.0 review fixes, P2 first half (2026-12-22):
+  requant's overwrite check asks the same Ollama its create
+  uses, and a check that cannot run stops the run; a distill
+  run that kept nothing no longer reports success, and the
+  summary names this run's kept rows separately from the
+  file total; the weights size estimate asks the Hub for
+  file sizes, so the disk check and percentage progress
+  work; a dry run honours resume and checkpoint state,
+  validates the dataset before the network, and prints a
+  partial estimate with the fit unknown when the base config
+  cannot be read; `--quiet` quiets library warnings too; a
+  tag-only profile's main screen line names the Set the
+  model source button; picking a job scrolls its section
+  into view and unfolds it; New Project opens without an
+  exception; the Trash summary wraps and the window grows;
+  server and tool error text is scrubbed of paths and
+  key-shaped strings before chat; chat's failed-step note
+  lands on every exit and counts failures structurally; the
+  chat dedupe spans the whole turn; the distill retry
+  announcement reaches the terminal and the window; and the
+  bridge command falls back to the live Hugging Face lookup
+  (the full record for every version is in CHANGELOG.md).
 - v0.40.0 review fixes, P1 batch (2026-12-22): the
   refusal-probe gate at export checks the adapter actually
   being exported, so a sleep or checkpoint adapter needs its

@@ -31,6 +31,7 @@ from __future__ import annotations
 import json
 import re
 
+from .debug_log import scrub_error_text
 from .distill import distill_dataset
 from .gguf import export_gguf
 from .howto import topic_text, topic_titles
@@ -65,6 +66,22 @@ from .train import (
 # How many tool calls one user message may trigger. A confused model
 # that keeps calling tools forever is stopped here, in plain words.
 MAX_TOOL_CALLS = 12
+
+# v0.41.0 (S19): the structural failure marker. A tool whose
+# result is a failure in words other than "That did not work"
+# (a download that did not finish, base weights not downloaded,
+# a need-session ask) returns its text wrapped with this marker
+# via _tool_failed(); call_tool strips the marker before the
+# text is shown anywhere and records the failure on the agent,
+# so the reply loop counts failures from the signal, never
+# from matching a wording.
+_TOOL_FAILED_MARKER = "\x01stella-tool-failed\x01"
+
+
+def _tool_failed(text: str) -> str:
+    """Mark a tool result as a failure (v0.41.0, S19). The
+    marker never reaches the user: call_tool strips it."""
+    return _TOOL_FAILED_MARKER + text
 
 # How much history the model is sent (R46): the last 20 messages,
 # about 10 turns. The full history stays in the window; only what
@@ -565,6 +582,8 @@ class ChatAgent:
         self.store = store
         self.model = model
         self.provider = provider or "ollama"
+        # v0.41.0 (S19): set by call_tool on every call.
+        self._last_tool_failed = False
         self.current_profile = profile
         self.current_project = project
         # A supplied chat_fn (tests, fakes) is kept as-is; otherwise
@@ -995,6 +1014,31 @@ class ChatAgent:
             "rather than running away with your PC. Tell me what to do "
             "next, and I will carry on."
         )
+
+        def _with_failure_note(text: str) -> str:
+            """The failed-step note, appended on EVERY exit
+            (v0.41.0, S19): the tidy exit, the step cap, and a
+            cancel all carry it, so a failure earlier in the turn
+            is never dropped by the way the turn ends."""
+            if not failed_tools:
+                return text
+            names = ", ".join(dict.fromkeys(failed_tools))
+            note = (
+                f"What did not work: {names} did not "
+                "work, so that part is not done."
+            )
+            if note in text:
+                return text
+            return text.rstrip() + "\n\n" + note
+
+        # v0.41.0 (S20): the duplicate-call record lives for the
+        # whole reply() turn, not one model reply — a model that
+        # emits the identical call as its whole reply, turn after
+        # turn, used to run it again and again to the cap. The
+        # first repeat feeds the model one "already ran this"
+        # result; a second repeat of the same call ends the turn.
+        seen_calls: set[str] = set()
+        repeat_counts: dict[str, int] = {}
         # R99: the stopped reply, like the cap-hit reply, is a real
         # reply — every exit below records it in the history before
         # returning, so the conversation's record has no hole where
@@ -1004,10 +1048,11 @@ class ChatAgent:
             calls = 0
             while calls < MAX_TOOL_CALLS:
                 if self._cancelled:
+                    noted = _with_failure_note(stopped_reply)
                     self._history.append(
-                        {"role": "assistant", "content": stopped_reply}
+                        {"role": "assistant", "content": noted}
                     )
-                    return stopped_reply
+                    return noted
                 try:
                     text = self._model_call(self._messages())
                 except (OllamaError, ProviderError) as exc:
@@ -1032,10 +1077,11 @@ class ChatAgent:
                     return reply
                 if self._cancelled:
                     # Cancel landed while the model call was in flight.
+                    noted = _with_failure_note(stopped_reply)
                     self._history.append(
-                        {"role": "assistant", "content": stopped_reply}
+                        {"role": "assistant", "content": noted}
                     )
-                    return stopped_reply
+                    return noted
                 skipped_blocks: list[str] = []
                 try:
                     plain, tool_calls = parse_tool_calls(
@@ -1081,14 +1127,7 @@ class ChatAgent:
                                 dict.fromkeys(skipped_blocks)
                             )
                         )
-                    if failed_tools:
-                        names = ", ".join(dict.fromkeys(failed_tools))
-                        note = (
-                            f"What did not work: {names} did not "
-                            "work, so that part is not done."
-                        )
-                        if note not in reply:
-                            reply = reply.rstrip() + "\n\n" + note
+                    reply = _with_failure_note(reply)
                     self._history.append({"role": "assistant", "content": reply})
                     return reply
                 if plain and not self._last_call_streamed:
@@ -1105,20 +1144,44 @@ class ChatAgent:
                     self._history.append(
                         {"role": "tool", "content": _note}
                     )
-                # v0.39.0 (N73): an exact-duplicate tool block in
-                # this one reply (same tool, same arguments) runs
-                # once. The duplicate is skipped and the
-                # transcript says so.
-                seen_calls: set[str] = set()
+                # v0.39.0 (N73) + v0.41.0 (S20): an exact-duplicate
+                # tool call (same tool, same arguments) runs once
+                # per TURN — seen_calls lives outside this loop, at
+                # the top of reply(). The first repeat is skipped
+                # and the transcript tells the model it already ran
+                # this and to do the next step; a second repeat of
+                # the same call ends the turn with a plain note
+                # instead of burning to the step cap.
                 for name, args in tool_calls:
                     call_key = json.dumps(
                         [name, args or {}], sort_keys=True, default=str
                     )
                     if call_key in seen_calls:
+                        repeat_counts[call_key] = (
+                            repeat_counts.get(call_key, 0) + 1
+                        )
+                        if repeat_counts[call_key] >= 2:
+                            end_reply = _with_failure_note(
+                                f"I am stopping here: {name} was "
+                                "asked for again after it already "
+                                "ran in this turn, so running it "
+                                "again would not change anything. "
+                                "Tell me what to do next, and I "
+                                "will carry on."
+                            )
+                            self._history.append(
+                                {
+                                    "role": "assistant",
+                                    "content": end_reply,
+                                }
+                            )
+                            return end_reply
                         dup_note = (
                             f"Skipped a duplicate tool call: {name} "
-                            "with the same details was already run "
-                            "in this reply, so it was not run again."
+                            "with the same details already ran in "
+                            "this turn, so it was not run again. "
+                            "You already ran this: do the next "
+                            "step instead."
                         )
                         self._narrate(dup_note)
                         self._history.append(
@@ -1127,14 +1190,15 @@ class ChatAgent:
                         continue
                     seen_calls.add(call_key)
                     if calls >= MAX_TOOL_CALLS:
+                        noted = _with_failure_note(cap_reply)
                         self._history.append(
-                            {"role": "assistant", "content": cap_reply}
+                            {"role": "assistant", "content": noted}
                         )
-                        return cap_reply
+                        return noted
                     calls += 1
                     self._narrate(TOOL_NARRATION.get(name, f"Working on {name}..."))
                     result = self.call_tool(name, args or {})
-                    if result.startswith("That did not work"):
+                    if self._last_tool_failed:
                         label = (
                             TOOL_NARRATION.get(name, name)
                             .replace("...", "")
@@ -1144,10 +1208,11 @@ class ChatAgent:
                         failed_tools.append(label or name)
                     self._history.append({"role": "tool", "content": result})
                     if self._cancelled:
+                        noted = _with_failure_note(stopped_reply)
                         self._history.append(
-                            {"role": "assistant", "content": stopped_reply}
+                            {"role": "assistant", "content": noted}
                         )
-                        return stopped_reply
+                        return noted
                     # R49: the step moved — say so in plain words.
                     step_now = self.current_template_step()
                     if step_now != step_before:
@@ -1156,15 +1221,29 @@ class ChatAgent:
                         self._narrate(
                             f"Step {number} of {len(TEMPLATE_STEPS)}: {title}."
                         )
-            self._history.append({"role": "assistant", "content": cap_reply})
-            return cap_reply
+            noted = _with_failure_note(cap_reply)
+            self._history.append({"role": "assistant", "content": noted})
+            return noted
         finally:
             self._turn_models = None
 
     # -- tool dispatch ----------------------------------------------
     def call_tool(self, name: str, args: dict) -> str:
         """Run one tool by name. Always returns a plain-words string,
-        never raises: a tool failure is a message, not a crash."""
+        never raises: a tool failure is a message, not a crash.
+
+        v0.41.0 (S19): whether the call failed is recorded on
+        self._last_tool_failed — structurally, from the failure
+        marker or the exception path, never from matching the
+        result's wording. The marker is stripped here, so it
+        never reaches the user or the transcript.
+        v0.41.0 (S18): StellaError text is scrubbed at this one
+        boundary (paths reduced to file names, key-shaped values
+        redacted), so every tool's errors are covered at once —
+        engine errors embed full local paths, and the old
+        "curated" pass-through quoted them into chat.
+        """
+        self._last_tool_failed = False
         handler = getattr(self, f"_tool_{name}", None)
         if handler is None:
             known = ", ".join(sorted(TOOL_HELP))
@@ -1172,20 +1251,28 @@ class ChatAgent:
                 f"There is no tool called {name!r}. The tools are: {known}."
             )
         try:
-            return handler(args)
+            result = handler(args)
         except StellaError as exc:
-            return f"That did not work: {exc}"
+            self._last_tool_failed = True
+            return f"That did not work: {scrub_error_text(str(exc))}"
         except Exception:  # noqa: BLE001 - never crash the chat
             # v0.37.0 (N42): same rule as the reply path above:
             # no raw exception text in the chat, ever. StellaError
             # text is curated and plain; anything else gets the
             # fixed sentence.
+            self._last_tool_failed = True
             return (
                 "That did not work: something went wrong inside "
                 "Stella while doing that. Try again, and if it "
                 "keeps happening, write a debug report from "
                 "Settings."
             )
+        if isinstance(result, str) and result.startswith(
+            _TOOL_FAILED_MARKER
+        ):
+            self._last_tool_failed = True
+            return result[len(_TOOL_FAILED_MARKER):]
+        return result
 
     # -- session helpers --------------------------------------------
     def _session(self, args: dict) -> tuple[str | None, str | None]:
@@ -1199,9 +1286,14 @@ class ChatAgent:
         """The session a project tool needs, or a plain-words ask."""
         profile, project = self._session(args)
         if not profile:
-            return "I need to know which profile. Tell me the model, or pick one."
+            # v0.41.0 (S19): a need-session ask is a step that did
+            # not run — marked as a failure, structurally.
+            return _tool_failed(
+                "I need to know which profile. Tell me the model, "
+                "or pick one."
+            )
         if not project:
-            return (
+            return _tool_failed(
                 f"I need to know which project in {profile!r}. Tell me the "
                 "project name, or say make one."
             )
@@ -1462,7 +1554,9 @@ class ChatAgent:
                 return answer
             status = weights_status(self.store, profile)
         if status["state"] != "ready":
-            return (
+            # v0.41.0 (S19): marked as a failure, structurally —
+            # the training step did not run.
+            return _tool_failed(
                 "The base weights are not downloaded yet. Say download "
                 "the model first, then train."
             )
@@ -1757,7 +1851,8 @@ class ChatAgent:
 
         code = run_download(repo, _print=_print)
         if code != 0:
-            return (
+            # v0.41.0 (S19): marked as a failure, structurally.
+            return _tool_failed(
                 "The download did not finish. Check the network and "
                 "say download again: it picks up where it left off."
             )
@@ -1809,10 +1904,18 @@ class ChatAgent:
             self.store, profile, project, teacher, prompts,
             **kwargs,
         )
+        # v0.41.0 (S10): this run's kept count, with the file
+        # total named separately when the two differ.
+        kept = report.get("kept", report["rows"])
         parts = [
             f"Asked the teacher {report['asked']} prompt(s) and kept "
-            f"{report['rows']} answer(s) as the dataset for {project!r}."
+            f"{kept} answer(s) as the dataset for {project!r}."
         ]
+        if kept != report["rows"]:
+            parts.append(
+                f"The dataset file holds {report['rows']} answer(s) "
+                "in total, counting earlier runs."
+            )
         if report["skipped_empty"]:
             parts.append(
                 f"{report['skipped_empty']} empty answer(s) were skipped."

@@ -1580,6 +1580,11 @@ def cmd_train(args) -> int:
             # v0.36.0 (N28): a capped run's dry run quotes the
             # capped steps and disk, like the run itself.
             max_steps=args.steps,
+            # v0.41.0 (S12): a dry run honours the resume state
+            # it was asked about, so it refuses and quotes like
+            # the real run would.
+            resume=bool(getattr(args, "resume", False)),
+            from_checkpoint=getattr(args, "from_checkpoint", None),
         )
         if _as_json(args):
             # R52: the structured form — the estimate itself. A
@@ -2501,10 +2506,31 @@ def cmd_bridge(args) -> int:
 
     if _as_json(args):
         # R52: the structured form — the candidate repos, as one
-        # JSON document.
+        # JSON document. v0.41.0 (S22): the same live-lookup
+        # fallback as the plain report, so an unknown tag's
+        # found candidates reach a script too. Nothing is set:
+        # the candidates are for the user to confirm.
+        suggestions = suggest_hf_repos(args.tag)
+        if not suggestions:
+            from .hub_lookup import lookup_hf_repos
+
+            try:
+                result = lookup_hf_repos(args.tag)
+            except Exception:  # noqa: BLE001 - offline reads as none
+                result = {"state": "offline", "candidates": []}
+            if (result or {}).get("state") == "found":
+                suggestions = [
+                    {
+                        "repo": candidate["repo"],
+                        "source": "found on Hugging Face",
+                    }
+                    for candidate in (result.get("candidates") or [])
+                    if isinstance(candidate, dict)
+                    and candidate.get("repo")
+                ]
         _print_json({
             "tag": args.tag,
-            "suggestions": suggest_hf_repos(args.tag),
+            "suggestions": suggestions,
             "hint": modelfile_blob_hint(args.tag),
         })
         return 0
@@ -2819,6 +2845,13 @@ def cmd_distill(args) -> int:
             # progress chatter.
             print(event.get("message", ""), flush=True)
             return
+        if kind == "retrying":
+            # v0.41.0 (S21): the retry announcement (N70) is
+            # printed too, including under --quiet like warnings
+            # — without it both screens sat silent through a
+            # second full wait.
+            print(event.get("message", ""), flush=True)
+            return
         if kind == "prompt":
             # T172 --quiet: the per-prompt lines go silent.
             if quiet:
@@ -2846,9 +2879,14 @@ def cmd_distill(args) -> int:
         on_event=on_event,
     )
     print()
+    # v0.41.0 (S10): this run's kept count is named separately
+    # from the file total — the old line printed the whole file
+    # count as this run's kept count.
     print(
         f"Asked the teacher {report['asked']} prompt(s), "
-        f"kept {report['rows']} answer(s)."
+        f"kept {report.get('kept', report['rows'])} new "
+        f"answer(s) this run. The dataset file now holds "
+        f"{report['rows']} answer(s) in total."
     )
     if report["skipped_empty"]:
         print(
@@ -3831,10 +3869,31 @@ def _silence_library_warnings() -> None:
     )
 
 
+def _silence_library_warnings_quiet() -> None:
+    """The --quiet half of the library silencing (v0.41.0, S13).
+
+    _silence_library_warnings filters the known-noisy messages;
+    under --quiet, whose help promises quiet, third-party library
+    warnings go quiet in full: every warning raised from a
+    non-Stella module is ignored, and the chatty library loggers
+    (huggingface_hub, datasets, transformers) drop to ERROR.
+    Stella's own warnings still show. Called from main() once
+    the parsed args say --quiet was passed.
+    """
+    import logging
+    import warnings
+
+    warnings.filterwarnings("ignore", module=r"(?!stella).*")
+    for name in ("huggingface_hub", "datasets", "transformers"):
+        logging.getLogger(name).setLevel(logging.ERROR)
+
+
 def main(argv: list[str] | None = None) -> int:
     _silence_library_warnings()
     parser = build_parser()
     args = parser.parse_args(argv)
+    if _is_quiet(args):
+        _silence_library_warnings_quiet()
     # R27: a crashed run's "training" status is reconciled at
     # start-up, so the CLI never lists a dead run as live either
     # (the window does the same on open). Best effort: a failure

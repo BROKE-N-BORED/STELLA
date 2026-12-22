@@ -1586,6 +1586,28 @@ def check_disk_fit(needed_bytes: int, free_bytes: int | None) -> None:
         )
 
 
+def _quoted_steps(
+    total_steps: int,
+    resume_step: int | None,
+    max_steps: int | None,
+) -> int:
+    """The steps an estimate quotes (v0.41.0, S12): the full
+    schedule for a fresh run, capped by max_steps the way the
+    loop caps it (N28); for a resume, the steps remaining from
+    the resume point, with the cap counting from that point,
+    like the loop's own cap."""
+    if max_steps is not None and int(max_steps) <= 0:
+        raise StellaError("--steps must be at least 1.")
+    if resume_step is not None:
+        remaining = max(0, total_steps - resume_step)
+        if max_steps is not None:
+            remaining = min(remaining, int(max_steps))
+        return remaining
+    if max_steps is not None:
+        return min(total_steps, int(max_steps))
+    return total_steps
+
+
 def estimate_run(
     store: Store,
     profile: str,
@@ -1595,6 +1617,8 @@ def estimate_run(
     base_ref: str | None = None,
     cli: bool = False,
     max_steps: int | None = None,
+    resume: bool = False,
+    from_checkpoint: int | None = None,
 ) -> dict:
     """The pre-train estimate (T84/T85), from metadata only.
 
@@ -1608,6 +1632,22 @@ def estimate_run(
     `max_steps` (v0.36.0, N28) caps the step count the way the
     training loop caps it, so a capped proof run's dry run quotes
     the capped steps and disk, not the full schedule's.
+
+    `resume` / `from_checkpoint` (v0.41.0, S12) describe the run
+    the real engine would start: the checkpoint the run would
+    resume from is resolved with the run's own rules and the
+    run's own refusal messages, an already-trained project
+    refuses the way a fresh real run refuses, and the quoted
+    steps are the steps remaining from the resume point. A
+    plain fresh estimate is exactly what it was before.
+
+    v0.41.0 (S13): the dataset is resolved and validated BEFORE
+    the base model's metadata is read, so a dataset problem is
+    reported even with no network. When the base config cannot
+    be read, the estimate comes back partial instead of failing:
+    the dataset, step and time parts are filled in, and the fit
+    is marked unknown (fits is None, fit_unknown is True,
+    estimate_bytes and disk_bytes are None).
 
     Returns: fits, estimate_bytes, limit_bytes, ram_available_bytes,
     ram_gb, steps,
@@ -1623,10 +1663,124 @@ def estimate_run(
             f"profile {profile!r} has no base_ref. Set it to the "
             f"Hugging Face repo of the base model (e.g. {LFM3_HF_REPO!r})"
         )
-    # R78: the metadata loads first, so the estimate uses the same
-    # model-aware recipe the run will use — otherwise the estimate
-    # could refuse a run that would have shrunk and fit.
-    meta = load_model_metadata(ref)
+    # v0.41.0 (S12): the already-trained refusal, with the real
+    # run's own words (train_project above). A resume is not
+    # refused: resuming a finished project extends it. The
+    # refusal is a CLI dry-run mirror (cli=True, the flag the
+    # CLI passes): the window's Estimate button keeps its own
+    # behaviour on a finished project.
+    if from_checkpoint is not None:
+        resume = True
+    if not resume and cli and proj.get("status") == "done":
+        raise StellaError(
+            f"project {project!r} is already trained. Use "
+            "--force to re-train it (the current adapter will "
+            "be replaced)."
+        )
+    # v0.41.0 (S12): resolve the checkpoint the real run would
+    # use, with the run's own refusals (train_project, T48/T150).
+    resume_step: int | None = None
+    if resume:
+        resume_checkpoints = list_checkpoints(store, profile, project)
+        if not resume_checkpoints:
+            raise StellaError(
+                "nothing to resume. This project has no checkpoints yet"
+            )
+        if from_checkpoint is not None:
+            steps = [c["step"] for c in resume_checkpoints]
+            if from_checkpoint not in steps:
+                have = ", ".join(f"step-{s}" for s in steps)
+                raise StellaError(
+                    f"no checkpoint step-{from_checkpoint} for "
+                    f"project {project!r}. This project has: {have}"
+                )
+            resume_step = from_checkpoint
+        else:
+            resume_step = resume_checkpoints[-1]["step"]
+    # v0.41.0 (S13): the dataset resolves and validates first,
+    # before any network read. The pre-pass settings are the
+    # effective settings without the model's size (not known
+    # yet); when the metadata does load, the estimate re-resolves
+    # with it below, exactly as before.
+    if dataset_path is not None:
+        data_path = Path(dataset_path).expanduser()
+        if not data_path.is_file():
+            raise StellaError(f"dataset not found: {data_path}")
+    else:
+        dataset_ref = proj.get("dataset_ref") or ""
+        if not dataset_ref:
+            raise _no_dataset_error(project, cli=cli)
+        data_path = resolve_dataset_ref(store, profile, project, dataset_ref)
+    pre_settings = _effective_settings_for_estimate(
+        store, profile, project, model_params_b=None,
+    )
+    pre_settings.update(validate_run_settings(pre_settings))
+    pre_info = stream_dataset_info(
+        data_path,
+        val_fraction=float(pre_settings.get("val_fraction", 0.1)),
+        seed=int(pre_settings.get("seed", 42)),
+    )
+    # R78: the metadata loads before the fit is judged, so the
+    # estimate uses the same model-aware recipe the run will use
+    # — otherwise the estimate could refuse a run that would
+    # have shrunk and fit. v0.41.0 (S13): a base config that
+    # cannot be read (no network, not cached) no longer fails
+    # the whole estimate; the partial return below marks the
+    # fit unknown. Other refusals (a GGUF or Ollama-tag base,
+    # the bridge message) still raise as before.
+    try:
+        meta = load_model_metadata(ref)
+    except StellaError as exc:
+        if "config could not be read" not in str(exc):
+            raise
+        meta = None
+    if meta is None:
+        settings = pre_settings
+        info = pre_info
+        train_count = info["train"]
+        val_count = info["val"]
+        steps_per_epoch = max(
+            1,
+            math.ceil(
+                train_count
+                / (
+                    int(settings.get("batch_size", 1))
+                    * int(settings.get("grad_accum", 8))
+                )
+            ),
+        )
+        total_steps = steps_per_epoch * int(settings.get("epochs", 3))
+        quoted_steps = _quoted_steps(
+            total_steps, resume_step, max_steps
+        )
+        dataset_bytes = estimate_dataset_bytes(
+            info.get("bytes", 0), info["est_tokens"]
+        )
+        ram_available = available_ram_bytes()
+        partial = {
+            "fits": None,
+            "fit_unknown": True,
+            "estimate_bytes": None,
+            "dataset_bytes": dataset_bytes,
+            "total_bytes": None,
+            "limit_bytes": effective_ram_limit_bytes(ram_available),
+            "ram_available_bytes": ram_available,
+            "ram_gb": None,
+            "steps": quoted_steps,
+            "disk_bytes": None,
+            "time_note": _rough_time_note(quoted_steps),
+            "dataset_count": info["count"],
+            "dataset_format": info["format"],
+            "est_tokens": info["est_tokens"],
+            "train_examples": train_count,
+            "val_examples": val_count,
+            "trainable_params": None,
+            "base_bytes": None,
+        }
+        if resume_step is not None:
+            partial["resume_step"] = resume_step
+            partial["total_steps"] = total_steps
+        return partial
     params = meta.get("params")
     settings = _effective_settings_for_estimate(
         store, profile, project,
@@ -1653,15 +1807,8 @@ def estimate_run(
     # the box cannot currently fit.
     ram_available = available_ram_bytes()
     limit_bytes = effective_ram_limit_bytes(ram_available)
-    if dataset_path is not None:
-        data_path = Path(dataset_path).expanduser()
-        if not data_path.is_file():
-            raise StellaError(f"dataset not found: {data_path}")
-    else:
-        dataset_ref = proj.get("dataset_ref") or ""
-        if not dataset_ref:
-            raise _no_dataset_error(project, cli=cli)
-        data_path = resolve_dataset_ref(store, profile, project, dataset_ref)
+    # The dataset path was resolved and validated above, before
+    # the metadata read (v0.41.0, S13).
     # v0.40.0 (S5): the counts, split sizes and character totals
     # come from the streaming pass, which computes exactly what
     # load_dataset + split_dataset computed (the same content-hash
@@ -1686,11 +1833,11 @@ def estimate_run(
     )
     total_steps = steps_per_epoch * int(settings.get("epochs", 3))
     # v0.36.0 (N28): a step cap caps the estimate too, mirroring
-    # the loop's rule (a fresh run starts at step 0).
-    if max_steps is not None:
-        if int(max_steps) <= 0:
-            raise StellaError("--steps must be at least 1.")
-        total_steps = min(total_steps, int(max_steps))
+    # the loop's rule (a fresh run starts at step 0). v0.41.0
+    # (S12): a resume quotes the steps remaining from the resume
+    # point, with the cap counting from there, like the loop.
+    full_steps = total_steps
+    total_steps = _quoted_steps(total_steps, resume_step, max_steps)
     # Disk: the merged weights (a full copy of the base) + one
     # checkpoint per checkpoint interval plus the final one + the
     # finished adapter. A checkpoint interval of 0 means no
@@ -1712,7 +1859,7 @@ def estimate_run(
         info.get("bytes", 0), info["est_tokens"]
     )
     total_bytes = estimate_bytes + dataset_bytes
-    return {
+    result = {
         "fits": total_bytes <= limit_bytes,
         "estimate_bytes": estimate_bytes,
         "dataset_bytes": dataset_bytes,
@@ -1731,6 +1878,12 @@ def estimate_run(
         "trainable_params": trainable,
         "base_bytes": meta["base_bytes"],
     }
+    if resume_step is not None:
+        # v0.41.0 (S12): the resume point and the full schedule,
+        # beside the remaining steps quoted in "steps".
+        result["resume_step"] = resume_step
+        result["total_steps"] = full_steps
+    return result
 
 
 def _fmt_disk(n: int) -> str:
@@ -1745,6 +1898,22 @@ def format_estimate(estimate: dict) -> str:
     """The dry-run report (T85): RAM fit, steps, disk, time — one
     line each, in plain words. Shared by the CLI flag and the
     Train panel's Estimate button."""
+    if estimate.get("fit_unknown"):
+        # v0.41.0 (S13): the partial estimate — the known parts
+        # print, and the fit is marked unknown instead of the
+        # whole dry run failing on a missing network.
+        return "\n".join([
+            "RAM: not worked out, because the base model's "
+            "details could not be read (no network, or the "
+            "model is not downloaded yet). Whether this run "
+            "fits is unknown.",
+            f"Steps: {estimate['steps']} "
+            f"({estimate['train_examples']} training examples, "
+            f"{estimate['val_examples']} held out to validate).",
+            "Disk: not worked out without the base model's "
+            "details.",
+            f"Time: {estimate['time_note']} on this PC.",
+        ])
     available = estimate.get("ram_available_bytes")
     limit = estimate.get("limit_bytes", RAM_LIMIT_BYTES)
     dataset_bytes = estimate.get(
@@ -1795,6 +1964,13 @@ def format_estimate(estimate: dict) -> str:
 def format_estimate_short(estimate: dict) -> str:
     """The one-line estimate for the Train panel label (T84): fit
     and time, no settings (T16 — the user never sees the knobs)."""
+    if estimate.get("fit_unknown"):
+        # v0.41.0 (S13): the partial estimate's one-liner.
+        return (
+            "Fit unknown: the base model's details could not "
+            f"be read. {estimate['steps']} steps, "
+            f"{estimate['time_note']}."
+        )
     available = estimate.get("ram_available_bytes")
     limit = estimate.get("limit_bytes", RAM_LIMIT_BYTES)
     # R24: the one-liner quotes the total the fit was judged on

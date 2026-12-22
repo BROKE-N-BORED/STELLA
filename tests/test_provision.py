@@ -142,7 +142,7 @@ class _FakeApi:
     def __init__(self, sizes):
         self._sizes = sizes
 
-    def model_info(self, repo_id):
+    def model_info(self, repo_id, **kwargs):
         return _FakeInfo(self._sizes)
 
 
@@ -153,7 +153,7 @@ def test_estimate_repo_size_sums_siblings():
 
 def test_estimate_repo_size_none_on_failure():
     class _Boom:
-        def model_info(self, repo_id):
+        def model_info(self, repo_id, **kwargs):
             raise RuntimeError("no network")
 
     assert provision.estimate_repo_size("a/b", _api=_Boom()) is None

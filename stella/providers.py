@@ -31,6 +31,7 @@ import urllib.request
 from datetime import date
 from pathlib import Path
 
+from .debug_log import scrub_error_text
 from .model import StellaError, default_home
 from .ollama import (
     OllamaError,
@@ -492,9 +493,12 @@ def _openai_chat_full(
             ) from exc
         if _is_model_gone(exc.code, detail):
             raise _model_gone_error(display, model) from exc
+        # v0.41.0 (S18): the server's detail is scrubbed
+        # (paths reduced to file names, key-shaped values
+        # redacted) before it can reach chat.
         raise ProviderError(
             f"{display} said no (HTTP {exc.code})"
-            + (f": {detail[:200]}" if detail else "")
+            + (f": {scrub_error_text(detail)[:200]}" if detail else "")
         ) from exc
     except (urllib.error.URLError, OSError, TimeoutError) as exc:
         raise ProviderError(
@@ -641,7 +645,7 @@ def _openai_chat_stream(
             raise _model_gone_error(display, model) from exc
         raise ProviderError(
             f"{display} said no (HTTP {exc.code})"
-            + (f": {detail[:200]}" if detail else "")
+            + (f": {scrub_error_text(detail)[:200]}" if detail else "")
         ) from exc
     except (urllib.error.URLError, OSError, TimeoutError) as exc:
         raise ProviderError(

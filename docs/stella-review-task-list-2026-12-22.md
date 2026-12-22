@@ -1,6 +1,6 @@
 # STELLA review task list, 2026-12-22 (review 3, build v0.39.0)
 
-Status: 8 of 72 tasks are DONE (S1-S8, in v0.40.0); 64 tasks are OPEN.
+Status: 22 of 72 tasks are DONE (S1-S22, in v0.40.0-v0.41.0); 50 tasks are OPEN.
 Source: 83 findings from the nine area audits of 2026-12-22, folded into
 72 tasks (11 findings folded into a sibling task that fixes the same
 defect). Every task states how it preserves Stella's purpose and
@@ -76,6 +76,7 @@ Purpose: strengthens what the suite proves about the version reporting Stella al
 
 ## S9 (P2): Requant's overwrite check asks a different Ollama than the one it creates in
 Covers: GX-F4.
+Status: DONE in v0.41.0.
 Problem: the collision check (stella/requant.py:827) lists models over HTTP from STELLA_OLLAMA_URL or the default port, with a 2 second timeout that returns an empty list on any failure; the create and verify steps use the ollama command, which speaks to OLLAMA_HOST. Proven live: with the two pointed at different servers, requant silently overwrote an existing tag and exited 0.
 Fix: make the collision check ask the same Ollama the create will use (ollama list or ollama show through the same subprocess path), and treat an unreachable check as a stop with a plain message, not as an empty list.
 Done when: the GX probe refuses with the already-exists message on any Ollama setup, and a timed-out check stops the run instead of waving it through.
@@ -83,6 +84,7 @@ Purpose: requant keeps its full function; its promise that existing models stay 
 
 ## S10 (P2): A distill run that kept nothing can still report success
 Covers: GX-F2.
+Status: DONE in v0.41.0.
 Problem: the N7 success gate (stella/distill.py:350) counts only failed prompts. When every answer was truncated or empty, and stale rows sat in the file, distill returned success, repointed the project at the dataset, and the CLI announced the file total as this run's kept count (cli.py prints report rows, the whole file count from distill.py:368). Proven in two probes: success with 0 rows kept this run.
 Fix: extend the gate so a run that kept 0 new rows does not say done or repoint the project, whatever the reason the rows were lost (failures, truncations, empty answers). Report this run's kept count separately from the file total in the CLI summary.
 Done when: the all-truncated and all-empty probes end with a plain refusal and the project unmoved, and a healthy run's summary names the rows this run kept.
@@ -90,6 +92,7 @@ Purpose: distill stays the same feature; its success message stops claiming a te
 
 ## S11 (P2): The weights download size estimate always comes back empty, so the disk check and the percentage progress never happen
 Covers: GX-F5.
+Status: DONE in v0.41.0.
 Problem: estimate_repo_size (stella/provision.py:175) calls model_info without files_metadata, and the Hub returns size None for every sibling in that form, so the estimate is always None against the real Hub (proven live for LFM3-1.7B and Qwen3-0.6B; the same call with files_metadata=True returns real sizes). The pre-download disk check at provision.py:236 only runs when the total is above 0, so it is dead code in real use, and progress lines never carry a percentage.
 Fix: pass files_metadata=True in the model_info call, keeping the None return for genuine failures.
 Done when: estimate_repo_size returns a real byte total for a public repo, the disk check fires before an oversized download, and progress shows a percentage.
@@ -97,6 +100,7 @@ Purpose: pull-weights keeps its function; its disk guard and progress start work
 
 ## S12 (P2): A dry run ignores resume, checkpoint, and already-trained state
 Covers: TE-F3.
+Status: DONE in v0.41.0.
 Problem: the dry run branch (stella/cli.py:1573-1594) calls estimate_run with no resume context, and estimate_run has no such parameter. Exercised: --dry-run --from-checkpoint 99 on a project with no checkpoints exited 0 with the fresh estimate while the real resume refuses; --dry-run --resume did the same; a done project's dry run exited 0 while the real run refuses without --force.
 Fix: pass resume and from_checkpoint through into estimate_run; resolve the checkpoint the real run would use, refuse with the same plain messages when it does not exist, quote remaining steps from that step, and mirror the already-trained refusal.
 Done when: the three probes above answer exactly as the real run would, and a plain fresh dry run is byte-identical to today.
@@ -104,6 +108,7 @@ Purpose: resume and checkpoint picking stay as they are; the one safe preview de
 
 ## S13 (P2): A dry run reaches for the network before checking the dataset, and quiet does not quiet the library warnings
 Covers: CLI-F4.
+Status: DONE in v0.41.0.
 Problem: train --dry-run tries to read the base model config from Hugging Face before reporting that the project has no dataset, and on an offline PC the whole estimate fails on that lookup even though the dataset side needs no network. The Hugging Face library warnings also print under --quiet, whose help promises quiet.
 Fix: validate the dataset first; when the base config cannot be read, print the known parts of the estimate (dataset, steps, disk) with the fit marked unknown instead of failing the whole dry run; route third-party library warnings through the same quiet handling Stella applies to its own progress lines.
 Done when: an offline dry run on a dataset-less project reports the dataset problem, an offline dry run on a valid project prints a partial estimate with fit unknown, and --quiet shows no library warnings.
@@ -111,6 +116,7 @@ Purpose: the dry run still estimates and still refuses a real run that cannot fi
 
 ## S14 (P2): A normal Ollama profile reads as broken on the main screen
 Covers: GUI-F4.
+Status: DONE in v0.41.0.
 Problem: a profile made the normal way (pick an Ollama model) shows "No Hugging Face repo set." on the main screen, the Download model button is greyed out, and the First steps "Get its weights" button leads to "nothing downloaded" (gui.py:201, 5614, 7734; screenshots 40 and 45). The working fix button, Set the model source, is present, but nothing connects the warning to it.
 Fix: for a tag-only profile, change the line to plain words that name the button, for example: "This model came from Ollama. Stella still needs its training files: press Set the model source to find them." Keep the state, the bridge and the Download behaviour exactly as they are.
 Done when: the seeded tag-only profile's main screen explains itself and points at the working button, and repo profiles read as before.
@@ -118,6 +124,7 @@ Purpose: the download and bridge flows are untouched; only the explanation names
 
 ## S15 (P2): Picking Sleep, Make smaller, or Teach a small model changes nothing the user can see
 Covers: GUI-F3.
+Status: DONE in v0.41.0.
 Problem: the three panel screenshots are identical apart from button shading. Sleep's only real choice (Dream first, plus its cycle list) sits at the very bottom of the long main scroll, past six other sections (gui.py:5652-5668, 6036-6083; screenshots 41 and 43). A user can press Go without ever seeing it.
 Fix: when a job is picked, scroll the page so that job's own section is in view, and open that section if it is folded. No new controls, no removed controls.
 Done when: picking Sleep brings the Sleep section, with Dream first and the cycle list, onto the screen; Train and the other jobs behave the same way.
@@ -125,6 +132,7 @@ Purpose: every job and every control stays; the page just moves to show the cont
 
 ## S16 (P2): Opening New Project throws an exception inside the window code every time
 Covers: GUI-F1.
+Status: DONE in v0.41.0.
 Problem: the template picker's change signal is connected at gui.py:4974 and setCurrentIndex(-1) at gui.py:4983 fires it before self.description_label exists (created at gui.py:4986). A live drive of the real dialog printed AttributeError from _on_template_changed (gui.py:5002) on every open. The dialog looks fine today; any future change that makes slot errors fatal turns this into a crash on a core path.
 Fix: create the description label before connecting the signal and setting the index, and add a GUI test that opens the dialog with stderr captured and asserts no exception was printed.
 Done when: opening New Project prints no exception, and the new test fails on the old ordering.
@@ -132,6 +140,7 @@ Purpose: only the order of existing code changes; the dialog, the picker and the
 
 ## S17 (P2): The Trash window cuts off the sentence about automatic deletion
 Covers: GUI-F2.
+Status: DONE in v0.41.0.
 Problem: the Trash summary label (gui.py:3285) has no word wrap, so the line explaining that items older than 30 days are deleted automatically stops mid-word at the window edge (screenshot 33; full text built at gui.py:3346-3359).
 Fix: turn word wrap on for the summary label, matching the other summary labels, and let the window grow taller if the text needs a second line.
 Done when: the full sentence is readable in the Trash window at 1366x768.
@@ -139,6 +148,7 @@ Purpose: only an existing message becomes readable; no control or behaviour chan
 
 ## S18 (P2): Error text from servers and from Stella's own tools reaches chat unscrubbed
 Covers: CH-F2, CH-F3.
+Status: DONE in v0.41.0.
 Problem: provider and Ollama error replies echo the server's raw error text into chat (stella/providers.py:497, 644; stella/ollama.py:669, 728, the Ollama ones uncapped). A probe server's 400 message containing a file path and a key-shaped string came straight back in the chat-facing error. Separately, call_tool passes StellaError text through as "curated" (chat_agent.py:1131-1132), but engine errors embed full paths: a dataset error quoted a full local path, key-shaped filename included, back into chat. N42 scrubbed raw exceptions only.
 Fix: run provider and Ollama error detail through the existing debug-log scrubber and drop path-shaped content (or stop echoing detail for non-404 errors, as the model-gone path already does), and scrub StellaError text at the call_tool boundary so one scrub point covers every tool.
 Done when: the probe server's path and key-shaped string no longer appear in any chat-facing error, and a dataset path error names the file without its full path.
@@ -146,6 +156,7 @@ Purpose: errors stay plain-words and useful; only raw server text and raw paths 
 
 ## S19 (P2): Chat's failed-step note is dropped on some exits and misses some failure wordings
 Covers: CH-F4, CH-F6.
+Status: DONE in v0.41.0.
 Problem: the "What did not work" note is appended only on the tidy exit (chat_agent.py:1039-1047); both step-cap exits and the cancelled exit return without it (lines 1088, 1114-1115). Proven: a turn that failed a dataset step then hit the cap ended with no mention of the failure. And the note counts only failures worded "That did not work" (line 1092); tools that fail in other words (download did not finish, base weights not downloaded, need-session asks) are never counted, so a model's flat "Training is all done!" after a step that never ran reached the user uncorrected.
 Fix: have tools signal failure structurally (a marker the agent strips before showing the result) instead of matching one wording, and append the failed-step note on every exit, including cap and cancelled.
 Done when: the cap probe ends with the failure named, and a success claim after a need-session or download failure is corrected in the final reply.
@@ -153,6 +164,7 @@ Purpose: no behaviour changes; the honesty note N8 already writes is written com
 
 ## S20 (P2): The repeated-step dedupe only works inside one model reply
 Covers: CH-F5.
+Status: DONE in v0.41.0.
 Problem: seen_calls is created fresh for each model reply (chat_agent.py:1067). A model that emits the identical tool call as its whole reply, turn after turn within one user message, runs it again and again: probe ran the same call 12 times to the cap. The v0.39.0 dedupe (N73) works only within a single reply.
 Fix: keep the seen-calls set for the whole reply() turn; after a repeat, feed the model one "you already ran this, do the next step" result, and if it repeats again, end the turn with a plain note. Legitimate re-checks across different user turns stay repeatable.
 Done when: the probe's repeated call runs once, the model is told once, and the turn ends plainly instead of burning to the cap.
@@ -160,6 +172,7 @@ Purpose: every distinct step still runs; only exact repeats within a turn stop b
 
 ## S21 (P2): The distill retry announcement is emitted but no screen shows it
 Covers: GX-F3.
+Status: DONE in v0.41.0.
 Problem: distill.py:270 emits a "retrying" event before the second attempt, but neither consumer handles it: cmd_distill's on_event (cli.py) and the GUI distill job's on_event (gui.py) handle only prompt and warning events. Both screens sit silent through a second full wait (up to the 300 second default), the exact dead air N70 claimed to fix. The shipped test covers the event at module level only.
 Fix: handle the retrying event in both consumers: print or log its message, including under --quiet like warnings. Add a consumer-level test for each.
 Done when: a failed first attempt shows the retrying message in the terminal and in the window, and the tests pin both consumers.
@@ -167,6 +180,7 @@ Purpose: distill is unchanged as a feature; its progress reporting finishes the 
 
 ## S22 (P2): The bridge command never falls back to the live Hugging Face lookup
 Covers: GX-F6.
+Status: DONE in v0.41.0.
 Problem: cmd_bridge (stella/cli.py:2470) uses only the curated map, while the GUI and chat fall back to lookup_hf_repos for unknown tags. Live comparison: bridge dead-ended huihui_ai/qwen3.5-abliterated:2b with "find the model on huggingface.co" while the lookup found huihui-ai/Huihui-Qwen3.5-2B-abliterated in the same session.
 Fix: when the map has no suggestion, cmd_bridge falls back to lookup_hf_repos and presents found candidates the same way the window does (candidates to confirm, never set silently), with the offline and none states in the existing plain words.
 Done when: the tag above gets a confirmable candidate from the CLI, and nothing is ever set without the user's confirmation.

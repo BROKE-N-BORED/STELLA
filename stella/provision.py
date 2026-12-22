@@ -105,13 +105,19 @@ def hub_available() -> bool:
 def weights_status(store: Store, profile: str) -> dict:
     """Where do this profile's base weights stand?
 
-    Returns {"repo", "state", "size_bytes", "path"} where state is:
+    Returns {"repo", "state", "size_bytes", "path", "ollama_tag"}
+    where state is:
     "no-repo" (no Hugging Face repo set), "missing" (nothing on
     disk), "partial" (some files, not a usable snapshot), "ready"
     (a snapshot with config + weights).
     """
     data = store.get_profile(profile)
     repo = (data.get("base_ref") or "").strip()
+    # v0.41.0 (S14): the profile's Ollama tag rides along, so
+    # the main screen can tell a tag-only profile (a normal
+    # profile, made by picking an Ollama model) from one with
+    # nothing set at all.
+    ollama_tag = (data.get("ollama_tag") or "").strip()
     # v0.37.0 (N39): classify first. A local folder of weights
     # is a base kind the bridge itself blesses, but it contains
     # "/" and no ":", so the repo-id test below read it as a
@@ -122,10 +128,10 @@ def weights_status(store: Store, profile: str) -> dict:
     kind, _detail = classify_base_ref(repo)
     if kind == "local":
         local = Path(repo).expanduser()
-        return {"repo": repo, "state": "ready",
+        return {"repo": repo, "state": "ready", "ollama_tag": ollama_tag,
                 "size_bytes": _dir_size(local), "path": str(local)}
     if not is_hf_repo_id(repo):
-        return {"repo": repo, "state": "no-repo", "size_bytes": 0,
+        return {"repo": repo, "state": "no-repo", "ollama_tag": ollama_tag, "size_bytes": 0,
                 "path": None}
     cache = repo_cache_dir(repo)
     size = _dir_size(cache) if cache.exists() else 0
@@ -151,12 +157,12 @@ def weights_status(store: Store, profile: str) -> dict:
             )
         )
         if has_config and has_weights and not has_incomplete:
-            return {"repo": repo, "state": "ready", "size_bytes": size,
+            return {"repo": repo, "state": "ready", "ollama_tag": ollama_tag, "size_bytes": size,
                     "path": str(snap)}
     if size > 0:
-        return {"repo": repo, "state": "partial", "size_bytes": size,
+        return {"repo": repo, "state": "partial", "ollama_tag": ollama_tag, "size_bytes": size,
                 "path": str(cache)}
-    return {"repo": repo, "state": "missing", "size_bytes": 0,
+    return {"repo": repo, "state": "missing", "ollama_tag": ollama_tag, "size_bytes": 0,
             "path": None}
 
 
@@ -172,7 +178,11 @@ def estimate_repo_size(repo_id: str, *, _api=None) -> int | None:
             from huggingface_hub import HfApi
 
             _api = HfApi()
-        info = _api.model_info(repo_id)
+        # v0.41.0 (S11): files_metadata=True, or the Hub returns
+        # size None for every sibling and the estimate is always
+        # None — the disk check and the percentage progress
+        # downstream never happen without real sizes.
+        info = _api.model_info(repo_id, files_metadata=True)
         total = 0
         for sibling in getattr(info, "siblings", []) or []:
             size = getattr(sibling, "size", None)

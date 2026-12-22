@@ -1,5 +1,5 @@
 STELLA task list from the full product review of 2026-12-22 (build v0.39.0)
-Status: 8 of 72 tasks are DONE (S1-S8, in v0.40.0); 64 tasks are OPEN.
+Status: 22 of 72 tasks are DONE (S1-S22, in v0.40.0-v0.41.0); 50 tasks are OPEN.
 83 findings from nine area audits, folded into 72 tasks. No P0 emergencies.
 The detailed list with evidence for every task is in stella-review-task-list-2026-12-22.md.
 
@@ -14,20 +14,20 @@ S7. A base test run goes green while real training is never exercised — DONE i
 S8. The version pin set is scattered, hand-updated, and already incomplete — DONE in v0.40.0
 
 CORRECTNESS AND POLISH (P2, 29 tasks)
-S9. Requant's overwrite check asks a different Ollama than the one it creates in
-S10. A distill run that kept nothing can still report success
-S11. The weights download size estimate always comes back empty, so the disk check and percentage progress never happen
-S12. A dry run ignores resume, checkpoint, and already-trained state
-S13. A dry run reaches for the network before checking the dataset, and quiet does not quiet the library warnings
-S14. A normal Ollama profile reads as broken on the main screen
-S15. Picking Sleep, Make smaller, or Teach a small model changes nothing the user can see
-S16. Opening New Project throws an exception inside the window code every time
-S17. The Trash window cuts off the sentence about automatic deletion
-S18. Error text from servers and from Stella's own tools reaches chat unscrubbed
-S19. Chat's failed-step note is dropped on some exits and misses some failure wordings
-S20. The repeated-step dedupe only works inside one model reply
-S21. The distill retry announcement is emitted but no screen shows it
-S22. The bridge command never falls back to the live Hugging Face lookup
+S9. Requant's overwrite check asks a different Ollama than the one it creates in — DONE in v0.41.0
+S10. A distill run that kept nothing can still report success — DONE in v0.41.0
+S11. The weights download size estimate always comes back empty, so the disk check and percentage progress never happen — DONE in v0.41.0
+S12. A dry run ignores resume, checkpoint, and already-trained state — DONE in v0.41.0
+S13. A dry run reaches for the network before checking the dataset, and quiet does not quiet the library warnings — DONE in v0.41.0
+S14. A normal Ollama profile reads as broken on the main screen — DONE in v0.41.0
+S15. Picking Sleep, Make smaller, or Teach a small model changes nothing the user can see — DONE in v0.41.0
+S16. Opening New Project throws an exception inside the window code every time — DONE in v0.41.0
+S17. The Trash window cuts off the sentence about automatic deletion — DONE in v0.41.0
+S18. Error text from servers and from Stella's own tools reaches chat unscrubbed — DONE in v0.41.0
+S19. Chat's failed-step note is dropped on some exits and misses some failure wordings — DONE in v0.41.0
+S20. The repeated-step dedupe only works inside one model reply — DONE in v0.41.0
+S21. The distill retry announcement is emitted but no screen shows it — DONE in v0.41.0
+S22. The bridge command never falls back to the live Hugging Face lookup — DONE in v0.41.0
 S23. The live hub lookup can offer a vision variant for a plain text tag
 S24. Distill saves the teacher's thinking traces as training answers
 S25. Cloning a project silently turns auto settings into manual settings

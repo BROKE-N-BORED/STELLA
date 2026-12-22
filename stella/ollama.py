@@ -16,6 +16,7 @@ import time
 import urllib.error
 import urllib.request
 
+from .debug_log import scrub_error_text
 from .model import StellaError
 
 DEFAULT_URL = "http://localhost:11434"
@@ -664,9 +665,12 @@ def chat_stream(
                 "It may have been removed. Pick another model "
                 "and try again."
             ) from exc
+        # v0.41.0 (S18): the server's detail is scrubbed
+        # (paths reduced to file names, key-shaped values
+        # redacted) before it can reach chat.
         raise OllamaError(
             f"Ollama said no ({exc.code})"
-            + (f": {detail}" if detail else "")
+            + (f": {scrub_error_text(detail)[:200]}" if detail else "")
         ) from exc
     except (urllib.error.URLError, OSError, TimeoutError) as exc:
         raise OllamaError(
@@ -725,7 +729,7 @@ def chat(
             ) from exc
         raise OllamaError(
             f"Ollama said no ({exc.code})"
-            + (f": {detail}" if detail else "")
+            + (f": {scrub_error_text(detail)[:200]}" if detail else "")
         ) from exc
     except (urllib.error.URLError, OSError, TimeoutError) as exc:
         raise OllamaError(

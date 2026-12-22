@@ -532,8 +532,11 @@ def test_requant_missing_ollama(monkeypatch, tmp_path, env_setup):
 
 
 def test_requant_new_tag_already_exists(monkeypatch, env_setup, tmp_path):
+    # v0.41.0 (S9): the collision check asks `ollama list`
+    # through the subprocess path, not the HTTP list.
     monkeypatch.setattr(
-        requant_mod, "list_models", lambda: ["qwen3.5:4b-q4-k-m"]
+        requant_mod, "_ollama_installed_tags",
+        lambda: ["qwen3.5:4b-q4-k-m"],
     )
     with pytest.raises(StellaError, match="already has a model"):
         requant_model(

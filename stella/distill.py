@@ -360,6 +360,32 @@ def distill_dataset(
             "runs are still on disk; run it again to pick up where "
             "it stopped."
         )
+    # v0.41.0 (S10): the gate above counted only failed prompts,
+    # so a run whose answers were ALL cut off or empty (nothing
+    # failed outright) still said done and repointed the project
+    # at a dataset this run added nothing to. A run that asked
+    # prompts and kept 0 new rows did not teach anything,
+    # whatever the reason the rows were lost. A run that asked
+    # nothing because every prompt was already answered in an
+    # earlier run is different: the dataset is already complete,
+    # so it keeps its success below.
+    if kept == 0 and (asked or skipped_truncated or skipped_empty):
+        lost = []
+        if skipped_truncated:
+            lost.append(
+                f"{skipped_truncated} answer(s) cut off "
+                "mid-sentence"
+            )
+        if skipped_empty:
+            lost.append(f"{skipped_empty} empty answer(s)")
+        detail = f" ({'; '.join(lost)})" if lost else ""
+        raise StellaError(
+            "This run kept no new answers from the teacher"
+            f"{detail}, so no new dataset was made and the "
+            "project was not pointed at one. The answers saved "
+            "from earlier runs are still on disk; run it again "
+            "to pick up where it stopped."
+        )
     # The whole file must be a valid training dataset. This also
     # catches a file the user hand-edited into a bad state. When
     # failures left too few rows, the refusal names the resume
@@ -377,7 +403,7 @@ def distill_dataset(
     store.update_project(
         profile, project, dataset_ref=DISTILLED_FILENAME
     )
-    emit({"type": "done", "rows": info["count"]})
+    emit({"type": "done", "rows": info["count"], "kept": kept})
     return {
         "teacher": teacher_tag,
         "prompts": len(prompts),
@@ -389,5 +415,10 @@ def distill_dataset(
         "failed": len(failed),
         "failed_prompts": failed,
         "rows": info["count"],
+        # v0.41.0 (S10): this run's own kept count, separate from
+        # the file total in "rows" — the CLI summary names both,
+        # so a resume that added 2 rows to a 40-row file does not
+        # read as 40 rows kept this run.
+        "kept": kept,
         "dataset": str(out_path),
     }

@@ -1,5 +1,82 @@
 # Changelog
 
+## v0.41.0 - 2026-12-22
+
+The P2 first-half batch (S9 to S22) of the review finish run
+from the full product review of 2026-12-22: fourteen places
+where a check asked the wrong service, a success message
+claimed more than happened, a screen sat silent, or an error
+quoted text it should never quote. No capability is removed;
+each fix makes an existing promise true.
+
+- Requant's overwrite check now asks the same Ollama its
+  create step uses, through the `ollama list` command. The old
+  check listed models over HTTP from a different address with
+  a 2 second timeout that read as an empty list on failure, so
+  an existing model could be silently overwritten. A check
+  that cannot run now stops the run with a plain message.
+- A distill run that kept no new rows (every answer cut off
+  or empty) no longer reports success or points the project
+  at the dataset. The CLI summary and the chat tool now name
+  the rows this run kept separately from the file total. A
+  run that asked nothing because every prompt was already
+  answered still succeeds, as before.
+- The weights download size estimate now asks the Hub for
+  file sizes, so it returns a real total: the pre-download
+  disk check and the percentage progress work as designed.
+- A dry run honours resume state: `--dry-run --resume` and
+  `--dry-run --from-checkpoint N` resolve the checkpoint the
+  real run would use, refuse with the real run's messages
+  when it does not exist, quote the steps remaining, and a
+  finished project's dry run refuses like the real run. A
+  plain fresh dry run is unchanged.
+- A dry run validates the dataset before any network read.
+  When the base model's config cannot be read, the dry run
+  prints the known parts of the estimate (dataset, steps,
+  time) with the fit marked unknown instead of failing, and
+  `--quiet` now also quiets third-party library warnings.
+- On the main screen, a profile made from an Ollama model no
+  longer reads as broken: its weights line explains that the
+  model came from Ollama and names the Set the model source
+  button that finds its training files. Repo profiles read
+  as before, and the download and bridge flows are unchanged.
+- Picking a job (Train, Sleep, Make smaller, Teach a small
+  model) now scrolls that job's own section into view and
+  unfolds it if it was folded, so Sleep's Dream first switch
+  and cycle list are on screen before Go is pressed. No
+  controls were added or removed.
+- Opening New Project no longer prints an exception inside
+  the window code: the template description label is created
+  before the picker's signal is connected. A GUI test pins it.
+- The Trash window's summary line wraps, and the window grows
+  taller when the text needs a second line, so the sentence
+  about automatic deletion is fully readable.
+- Error text is scrubbed before it reaches chat: provider and
+  Ollama error detail passes through the debug log scrubber
+  with paths reduced to file names, and StellaError text is
+  scrubbed at the chat tool boundary, so a server's raw path
+  or a key-shaped string can no longer be quoted into chat.
+- Chat's failed-step note is now appended on every exit (the
+  tidy finish, the step cap, and a cancel), and tools signal
+  failure structurally instead of by their wording, so a
+  failed download, missing weights, or a need-session ask is
+  counted and named in the final reply.
+- Chat's repeated-step dedupe now spans the whole turn: an
+  identical call runs once, the model is told once to do the
+  next step, and a second repeat ends the turn with a plain
+  note instead of burning to the step cap. Re-checks in a
+  later user turn still run.
+- The distill retry announcement now reaches both screens:
+  the terminal prints it (including under `--quiet`) and the
+  window's distill job logs it, so neither sits silent
+  through a second full wait.
+- The bridge command falls back to the live Hugging Face
+  lookup when its curated map has no suggestion, presenting
+  found candidates for the user to confirm with the same
+  update-profile command the window offers. Nothing is ever
+  set without confirmation, and the offline and not-found
+  endings use the lookup's plain words.
+
 ## v0.40.0 - 2026-12-22
 
 The P1 batch (S1 to S8) of the review finish run from the

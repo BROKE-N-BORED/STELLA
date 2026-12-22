@@ -226,15 +226,80 @@ def bridge_error_message(base_ref: str) -> str:
     return "\n".join(lines)
 
 
-def format_bridge_report(tag: str) -> str:
+def format_bridge_report(tag: str, *, _lookup=None) -> str:
     """The `stella bridge` report for one Ollama tag: its
     candidate Hugging Face repos and how to set base_ref — or
-    the honest unknown-tag answer."""
+    the honest unknown-tag answer.
+
+    v0.41.0 (S22): when the curated map has no suggestion, the
+    report falls back to the live Hugging Face lookup, the same
+    one the window and chat use. Found candidates are presented
+    for the user to confirm (the update-profile command below
+    is the confirmation: nothing is ever set by this report).
+    The offline and none endings use the lookup's own plain
+    words (hub_lookup's OFFLINE_MESSAGE / UNKNOWN_MESSAGE).
+    `_lookup` is a test seam for lookup_hf_repos.
+    """
     suggestions = suggest_hf_repos(tag)
     lines = [f"Ollama tag: {tag}"]
     hint = modelfile_blob_hint(tag)
     if hint is not None:
         lines.append(hint)
+    if not suggestions:
+        if _lookup is None:
+            from .hub_lookup import lookup_hf_repos as _lookup
+        try:
+            result = _lookup(tag)
+        except Exception:  # noqa: BLE001 - a lookup failure is offline
+            result = {"state": "offline", "candidates": []}
+        state = (result or {}).get("state")
+        found = (result or {}).get("candidates") or []
+        if state == "found" and found:
+            suggestions = [
+                {
+                    "repo": candidate["repo"],
+                    "source": "found on Hugging Face",
+                }
+                for candidate in found
+                if isinstance(candidate, dict) and candidate.get("repo")
+            ]
+        elif state == "offline":
+            from .hub_lookup import OFFLINE_MESSAGE
+
+            lines.append("")
+            lines.append(
+                "Stella doesn't know this model's Hugging Face repo yet."
+            )
+            lines.append(OFFLINE_MESSAGE)
+            lines.append(
+                "Find the model on huggingface.co, then set base_ref to "
+                "its repo id with:"
+            )
+            lines.append(
+                "  stella update-profile <profile> --base owner/model-name"
+            )
+            lines.append(
+                "Or point base_ref at a local folder of Hugging Face "
+                "weights instead."
+            )
+            return "\n".join(lines)
+        else:
+            from .hub_lookup import UNKNOWN_MESSAGE
+
+            lines.append("")
+            lines.append(UNKNOWN_MESSAGE)
+            lines.append(
+                "Find the model on huggingface.co, then set base_ref to "
+                "its repo id with:"
+            )
+            lines.append(
+                "  stella update-profile <profile> --base owner/model-name"
+            )
+            lines.append(
+                "Or point base_ref at a local folder of Hugging Face "
+                "weights instead."
+            )
+            return "\n".join(lines)
     if not suggestions:
         lines.append("")
         lines.append(

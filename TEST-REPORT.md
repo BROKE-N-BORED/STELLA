@@ -1,3 +1,52 @@
+# STELLA v0.41.0 — Test Report
+
+The P2 first-half batch (S9 to S22) of the review finish run
+from the full product review of 2026-12-22. Fourteen fixes,
+each making an existing promise true; no capability removed.
+The per-task record is in CHANGELOG.md.
+
+## Suite
+
+The runs below are the same 2,386 tests, run in chunks on
+the build machine (a single-process run of the whole suite
+OOMs on this VM; one whole-file run of test_gui.py was also
+OOM-killed at about 76 percent and was re-run in three
+smaller chunks, all green).
+
+- Base suite: 2,314 passed, 72 skipped, 0 failed. Of the
+  72 skipped, 68 are training-stack tests skipped and did
+  not run on a base install — the count run_tests.sh prints
+  and requires separately (S7). The known cancel-timing
+  flake (test_install_training_button_disabled_while_job_
+  runs) passed in this run.
+- Full-stack suite (CI train job): not re-measured locally
+  for this batch; the suite the CI train job runs is this
+  same suite with the training stack installed, and its
+  totals land with the CI run. The base totals above are
+  the local record for v0.41.0. 68 training-stack tests
+  skipped in the base run are the ones the full-stack run
+  exists to exercise.
+
+## What was verified beyond the suite
+
+- Every fix in the batch has a test that fails without it
+  (tests/test_v41.py, 37 tests), in the existing style:
+  requant collision and unreachable-check probes through a
+  stub `ollama` on PATH, all-truncated and all-empty distill
+  probes, dry-run resume/checkpoint/done probes at both the
+  engine and the command line, offline partial-estimate
+  probes, scrubber probes against fake provider and Ollama
+  servers, chat cap/cancel/dedupe probes with a scripted
+  model, and consumer-level distill-retry tests for both
+  screens.
+- Three existing tests were updated where the batch changes
+  the behaviour they pinned: the requant collision test now
+  stubs the `ollama list` path, the provision download fakes
+  accept the files_metadata argument, the chat cap test now
+  reaches the cap with distinct calls (the same call repeated
+  is the S20 dedupe case now), and the main-screen download
+  row test expects the S14 line.
+
 # STELLA v0.40.0 — Test Report
 
 The P1 batch (S1 to S8) of the review finish run from the

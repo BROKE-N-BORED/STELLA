@@ -198,6 +198,17 @@ def _weights_label(status):
     if state == "no-repo":
         # Just the fact (T79): the fix is a button next to it, not
         # an instruction to go to the window the user is already in.
+        # v0.41.0 (S14): a tag-only profile (the normal way a
+        # profile is made — picking an Ollama model) read as
+        # broken. Its line now explains itself and names the
+        # working button beside it. A profile with nothing set
+        # at all keeps the plain fact.
+        if (status.get("ollama_tag") or "").strip():
+            return (
+                "This model came from Ollama. Stella still needs "
+                "its training files: press Set the model source "
+                "to find them."
+            )
         return "No Hugging Face repo set."
     if state == "missing":
         return "Not downloaded yet."
@@ -3282,7 +3293,11 @@ class TrashDialog(QDialog):
         )
         # R91: the trash total and the auto-purge age, refreshed
         # with the list.
+        # v0.41.0 (S17): the summary wraps, like the other summary
+        # labels — without wrap the automatic-deletion sentence
+        # ran off the window edge mid-word.
         self.summary_label = QLabel()
+        self.summary_label.setWordWrap(True)
         layout.addWidget(self.summary_label)
         self.list_widget = QListWidget()
         self.list_widget.itemSelectionChanged.connect(self._on_selection)
@@ -3357,6 +3372,14 @@ class TrashDialog(QDialog):
                 "just now."
             )
         self.summary_label.setText(summary)
+        # v0.41.0 (S17): let the window grow taller when the
+        # wrapped summary needs a second line, so the full
+        # sentence is readable instead of squeezed.
+        hint = self.sizeHint()
+        if hint.height() > self.height():
+            self.resize(
+                max(self.width(), hint.width()), hint.height()
+            )
         self.empty_label.setVisible(not entries)
         self.list_widget.setVisible(bool(entries))
         self.empty_btn.setEnabled(bool(entries))
@@ -4970,6 +4993,15 @@ class NewProjectDialog(QDialog):
             self._descriptions[template["name"]] = (
                 template.get("description", "")
             )
+        layout.addWidget(self.template_combo)
+        # v0.41.0 (S16): the description label is created BEFORE
+        # the signal is connected and the index is set below:
+        # setCurrentIndex(-1) fires _on_template_changed, which
+        # writes to this label — creating it after the connect
+        # printed an AttributeError on every dialog open.
+        self.description_label = QLabel("")
+        self.description_label.setWordWrap(True)
+        layout.addWidget(self.description_label)
         self.template_combo.currentIndexChanged.connect(
             self._on_template_changed
         )
@@ -4981,10 +5013,6 @@ class NewProjectDialog(QDialog):
             "Pick a template, or leave this unset to start blank"
         )
         self.template_combo.setCurrentIndex(-1)
-        layout.addWidget(self.template_combo)
-        self.description_label = QLabel("")
-        self.description_label.setWordWrap(True)
-        layout.addWidget(self.description_label)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok
             | QDialogButtonBox.StandardButton.Cancel
@@ -7067,6 +7095,42 @@ class MainWindow(QMainWindow):
         if slug and slug != self._current_profile:
             self.set_session(slug, None)
 
+    # v0.41.0 (S15): the section each job's own controls live in.
+    # Train's first control section is Dataset; Teach a small
+    # model fills the Dataset section; Make smaller has no
+    # controls of its own, and its progress is written to the
+    # Training log; Sleep's controls (Dream first, the cycle
+    # list) live in the Sleep cycles section.
+    _JOB_SECTIONS = {
+        "train": "dataset_section",
+        "sleep": "sleep_section",
+        "requant": "log_section",
+        "distill": "dataset_section",
+    }
+
+    def _scroll_to_job_section(self, job: str) -> None:
+        """Bring the picked job's own section into view
+        (v0.41.0, S15): unfold it if it is folded, then scroll
+        the page so it sits in the viewport. No controls are
+        added or removed — the page moves to the controls that
+        belong to the job picked, so a user can press Go having
+        seen them (Sleep's Dream first switch used to sit below
+        six other sections, out of sight)."""
+        attr = self._JOB_SECTIONS.get(job or "")
+        section = getattr(self, attr, None) if attr else None
+        if section is None:
+            return
+        section.set_expanded(True)
+        # The scroll runs now and again once the layout settles:
+        # unfolding changes the page height, and a scroll aimed
+        # before the resize can land short of the section.
+        self.session_scroll.ensureWidgetVisible(section, 0, 40)
+        QTimer.singleShot(
+            0, lambda: self.session_scroll.ensureWidgetVisible(
+                section, 0, 40
+            )
+        )
+
     def _on_job_picked(self, button):
         """A job button was clicked (R93): the group is
         non-exclusive, so a click on the picked button un-picks it
@@ -7077,6 +7141,8 @@ class MainWindow(QMainWindow):
             for other in self.job_buttons.values():
                 if other is not button:
                     other.setChecked(False)
+            # v0.41.0 (S15): picking a job shows its section.
+            self._scroll_to_job_section(button.property("job"))
         self._refresh_go()
 
     def _picked_job(self) -> str | None:
@@ -7375,6 +7441,11 @@ class MainWindow(QMainWindow):
                 elif event.get("type") == "warning":
                     # R30/R35: a failed or cut-off prompt says so
                     # in the job log as it happens.
+                    ctx.log(event.get("message", ""))
+                elif event.get("type") == "retrying":
+                    # v0.41.0 (S21): the retry announcement (N70)
+                    # reaches the job log too — without it the
+                    # window sat silent through a second full wait.
                     ctx.log(event.get("message", ""))
 
             report = distill_dataset(
@@ -8097,11 +8168,17 @@ class MainWindow(QMainWindow):
                 return False
             if status["state"] == "ready":
                 return True
+        # v0.41.0 (S14): the tag-only label is a full explanation
+        # for the main screen; inside this question's sentence the
+        # short form reads properly.
+        _label = _weights_label(status)
+        if status["state"] == "no-repo" and status.get("ollama_tag"):
+            _label = "No Hugging Face repo set."
         answer = QMessageBox.question(
             self,
             "Download the model first?",
             "The base weights for this profile are not downloaded yet "
-            f"({_weights_label(status).lower()}). Download them now?",
+            f"({_label.lower()}). Download them now?",
             QMessageBox.Yes | QMessageBox.No,
             QMessageBox.Yes,
         )

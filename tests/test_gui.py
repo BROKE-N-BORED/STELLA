@@ -486,7 +486,14 @@ def test_profile_window_has_no_download_row(window):
     window._checklist_dismiss()
     assert window.download_btn.isEnabled() is False
     assert window.download_fix_btn.isVisibleTo(window) is True
-    assert "No Hugging Face repo set." in window.download_status_label.text()
+    # v0.41.0 (S14): the seeded profile is tag-only (the normal
+    # way a profile is made), so the line explains itself and
+    # names the fix button beside it.
+    assert (
+        "This model came from Ollama. Stella still needs its "
+        "training files: press Set the model source to find them."
+        in window.download_status_label.text()
+    )
 
 
 def test_project_window_save_writes_through(window, seeded):

@@ -30,7 +30,7 @@ from pathlib import Path
 
 from .gguf import LLAMA_CPP_HINT, write_modelfile
 from .model import StellaError, default_home
-from .ollama import list_models
+from .ollama import name_taken
 
 DEFAULT_QUANT = "Q4_K_M"
 
@@ -572,6 +572,40 @@ def _ollama_lists_tag(tag: str) -> bool:
     return False
 
 
+def _ollama_installed_tags() -> list[str] | None:
+    """The tags `ollama list` names, or None when Ollama cannot
+    be asked (v0.41.0, S9).
+
+    The create and verify steps below speak to Ollama through
+    the `ollama` command (OLLAMA_HOST), so the overwrite check
+    asks the same Ollama the same way. The old check listed
+    models over HTTP from STELLA_OLLAMA_URL or the default port
+    with a 2 second timeout that returned an empty list on any
+    failure: with the two pointed at different servers, an
+    existing tag was silently overwritten, and a timed-out check
+    waved the run through. None means the check did not run —
+    the caller stops instead of treating it as an empty list.
+    """
+    ollama = shutil.which("ollama")
+    if ollama is None:
+        return None
+    try:
+        proc = subprocess.run(
+            [ollama, "list"], capture_output=True, text=True,
+            timeout=30,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if proc.returncode != 0:
+        return None
+    tags = []
+    for line in proc.stdout.splitlines():
+        fields = line.split()
+        if fields and fields[0].upper() != "NAME":
+            tags.append(fields[0])
+    return tags
+
+
 def resolve_model_blob(tag: str, models_dir: Path | None = None) -> Path:
     """Find the GGUF file for an installed Ollama tag.
 
@@ -903,22 +937,31 @@ def requant_model(
             "Pick a different name with --as, so the original stays "
             "untouched."
         )
-    try:
-        installed = list_models()
-    except Exception:  # list_models never raises; belt and braces
-        installed = []
-    if new_tag in installed:
-        raise StellaError(
-            f"Ollama already has a model called {new_tag!r}. Pick a "
-            "different name with --as, so nothing gets overwritten."
-        )
-
     quantize = find_llama_quantize()
     if shutil.which("ollama") is None:
         raise StellaError(
             "The ollama command was not found. Ollama must be "
             "installed to register the smaller model. Start Ollama "
             "and make sure the ollama command is on the PATH."
+        )
+
+    # v0.41.0 (S9): the overwrite check asks the same Ollama the
+    # create below will use, through the same `ollama` command.
+    # A check that cannot run stops the run: treating it as an
+    # empty list would wave the create through onto a tag that
+    # may already exist.
+    installed = _ollama_installed_tags()
+    if installed is None:
+        raise StellaError(
+            "Stella could not ask Ollama which models it has, so "
+            "the smaller model was not made: the check that "
+            "protects your existing models did not run. Start "
+            "Ollama and try again."
+        )
+    if name_taken(new_tag, installed):
+        raise StellaError(
+            f"Ollama already has a model called {new_tag!r}. Pick a "
+            "different name with --as, so nothing gets overwritten."
         )
 
     work = Path(work_dir) if work_dir else default_home() / "requant"
