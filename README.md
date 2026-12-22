@@ -343,6 +343,22 @@ job, export it as a usable package.
   network before the slow step; and the README and the How
   to Use Bridge topic are brought up to date (the full
   record for every version is in CHANGELOG.md).
+- v0.39.0 review fixes, P3 second half (2026-12-21): a
+  distill retry announces itself before the second try;
+  importing over an existing profile warns that the
+  package's report cards were skipped, and the guide states
+  that rule; the wheel cache removes a hash-mismatching
+  encoded-name twin and accepts an uppercase .WHL; a
+  duplicate chat tool block runs once and a malformed one
+  no longer discards the turn; a custom provider address
+  with a query string or fragment is refused at save time;
+  --quiet works on requant and export-gguf; --verbose
+  prints the traceback for ordinary failures; saying No at
+  a delete confirmation exits 0; the wheel download
+  failure line is plain words with the detail in the log
+  only; all four launcher scripts ship executable; and
+  the guide and format doc wording is brought up to date
+  (the full record for every version is in CHANGELOG.md).
 - v0.38.0 review fixes, P3 first half (2026-12-21): the Hub
   lookup posts a closing status when it finds nothing or
   cannot reach Hugging Face; a new profile is stamped

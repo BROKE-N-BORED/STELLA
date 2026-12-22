@@ -1,5 +1,5 @@
 STELLA REVIEW TASK LIST - 2026-11-19 (v0.34.0)
-Status: 69 done, 14 open. N1 to N18 were finished in v0.35.0; N19 to N37 were finished in v0.36.0; N38 to N55 were finished in v0.37.0; N56 to N69 were finished in v0.38.0; the rest are still open.
+Status: 83 done, 0 open. N1 to N18 were finished in v0.35.0; N19 to N37 were finished in v0.36.0; N38 to N55 were finished in v0.37.0; N56 to N69 were finished in v0.38.0; N70 to N83 were finished in v0.39.0.
 From the full-product review of Stella v0.34.0: 85 findings (0 P0, 18 P1, 37 P2, 30 P3) merged into 83 tasks (18 P1, 37 P2, 28 P3). Full details: docs/stella-review-task-list-2026-11-19.md and docs/review-2026-11-19.md
 
 P1:
@@ -76,17 +76,17 @@ N66. The probe gate passes a saved result whose before/after total is missing en
 N67. The sleep forgetting threshold accepts nan or negative values, silently disabling or inverting the check while the report records it as a real check — DONE in v0.38.0
 N68. Validation loss is silently computed on at most the first 50 rows, and no report says the number is partial — DONE in v0.38.0
 N69. Whether real Ollama accepts the single-quoted FROM line Stella writes into every Modelfile is unprobed — every export to a folder with spaces rides on it — DONE in v0.38.0
-N70. A failing distill prompt silently burns two full timeouts (about 10 minutes at the default) with no sign of life between attempts
-N71. The rule 'import only brings report cards back for a newly created profile' is stated nowhere a user would see, and import gives no warning when cards were skipped
-N72. Wheel fetch leaves a hash-mismatching encoded-name twin in the cache forever, and an uppercase .WHL URL loses the resumable-download path
-N73. The same tool block twice in one chat reply runs twice, with real side effects (two profiles created)
-N74. A custom provider address containing a query string becomes a nonsense endpoint, with no warning when it is saved
-N75. One malformed tool block discards the whole chat turn, including valid tool calls that came before it
-N76. --quiet is accepted but does nothing on requant and export-gguf, though both print step-by-step progress
-N77. --verbose changes nothing for ordinary failures, though its help says it prints the traceback when a command fails
-N78. Saying No to a delete confirmation exits 1, but saying No to the Ollama replace question exits 0 — a script cannot tell a deliberate No from a failure on the delete path
-N79. The wheel download failure line shows the user a raw Python error before the installer's own plain-words lines
-N80. Three of the four double-click launcher scripts ship in the zip without the executable bit (harmless today, against the project's own zip rule)
-N81. The Export and import topic's export list omits the refusal-probe results that its own import list (two sentences later) includes — and the code does export them
-N82. FORMAT.md's example export manifest still says stella_version 0.29.0 in a tree that writes 0.34.0
-N83. The Chat topic uses 'validation loss' — a term explained nowhere in the guide
+N70. A failing distill prompt silently burns two full timeouts (about 10 minutes at the default) with no sign of life between attempts — DONE in v0.39.0
+N71. The rule 'import only brings report cards back for a newly created profile' is stated nowhere a user would see, and import gives no warning when cards were skipped — DONE in v0.39.0
+N72. Wheel fetch leaves a hash-mismatching encoded-name twin in the cache forever, and an uppercase .WHL URL loses the resumable-download path — DONE in v0.39.0
+N73. The same tool block twice in one chat reply runs twice, with real side effects (two profiles created) — DONE in v0.39.0
+N74. A custom provider address containing a query string becomes a nonsense endpoint, with no warning when it is saved — DONE in v0.39.0
+N75. One malformed tool block discards the whole chat turn, including valid tool calls that came before it — DONE in v0.39.0
+N76. --quiet is accepted but does nothing on requant and export-gguf, though both print step-by-step progress — DONE in v0.39.0
+N77. --verbose changes nothing for ordinary failures, though its help says it prints the traceback when a command fails — DONE in v0.39.0
+N78. Saying No to a delete confirmation exits 1, but saying No to the Ollama replace question exits 0 — a script cannot tell a deliberate No from a failure on the delete path — DONE in v0.39.0
+N79. The wheel download failure line shows the user a raw Python error before the installer's own plain-words lines — DONE in v0.39.0
+N80. Three of the four double-click launcher scripts ship in the zip without the executable bit (harmless today, against the project's own zip rule) — DONE in v0.39.0
+N81. The Export and import topic's export list omits the refusal-probe results that its own import list (two sentences later) includes — and the code does export them — DONE in v0.39.0
+N82. FORMAT.md's example export manifest still says stella_version 0.29.0 in a tree that writes 0.34.0 — DONE in v0.39.0
+N83. The Chat topic uses 'validation loss' — a term explained nowhere in the guide — DONE in v0.39.0

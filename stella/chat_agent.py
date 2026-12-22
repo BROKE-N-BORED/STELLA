@@ -289,7 +289,9 @@ class ToolParseError(Exception):
     """The model emitted a tool block that is not usable JSON."""
 
 
-def parse_tool_calls(text: str) -> tuple[str, list[tuple[str, dict]]]:
+def parse_tool_calls(
+    text: str, skipped: list[str] | None = None
+) -> tuple[str, list[tuple[str, dict]]]:
     """Split a model reply into (plain text, [(tool name, args), ...]).
 
     Every fenced tool block in the reply is returned (R47): a reply
@@ -302,9 +304,28 @@ def parse_tool_calls(text: str) -> tuple[str, list[tuple[str, dict]]]:
     not valid JSON, or names no tool, raises ToolParseError — the
     same garbled-call recovery as before, for every block, not
     just the first.
+
+    v0.39.0 (N75): when the caller passes a `skipped` list, the
+    blocks are parsed independently instead: a malformed block
+    is consumed, a plain-words note is appended to `skipped`,
+    and the valid blocks around it still run. One bad block no
+    longer discards the whole turn.
     """
     calls: list[tuple[str, dict]] = []
     consumed: list[tuple[int, int]] = []
+
+    def _malformed(message: str, start: int, end: int) -> None:
+        """Strict mode raises; lenient mode (N75) notes the block
+        as skipped, consumes it so its raw JSON never reaches the
+        plain text, and lets the other blocks run."""
+        if skipped is None:
+            raise ToolParseError(message)
+        skipped.append(
+            "Skipped a tool block that could not be read, so "
+            "that step was not run."
+        )
+        consumed.append((start, end))
+
     for match in FENCE_RE.finditer(text):
         kind = match.group(1)
         body = match.group(2)
@@ -320,9 +341,11 @@ def parse_tool_calls(text: str) -> tuple[str, list[tuple[str, dict]]]:
                     # Not a tool call: a JSON example, or JSON the
                     # model mangled. It stays text, untouched.
                     continue
-                raise ToolParseError(
-                    f"the tool block was not valid JSON: {exc}"
-                ) from exc
+                _malformed(
+                    f"the tool block was not valid JSON: {exc}",
+                    match.start(), match.end(),
+                )
+                continue
             # Unclosed: take the first JSON value, if there is a
             # complete one, and let words after it stay text.
             try:
@@ -330,9 +353,11 @@ def parse_tool_calls(text: str) -> tuple[str, list[tuple[str, dict]]]:
             except json.JSONDecodeError:
                 if kind == "json":
                     continue
-                raise ToolParseError(
-                    f"the tool block was not valid JSON: {exc}"
-                ) from exc
+                _malformed(
+                    f"the tool block was not valid JSON: {exc}",
+                    match.start(), match.end(),
+                )
+                continue
             leading = len(body) - len(body.lstrip())
             end = match.start(2) + leading + end_index
         if kind == "json":
@@ -345,20 +370,33 @@ def parse_tool_calls(text: str) -> tuple[str, list[tuple[str, dict]]]:
                 continue
             args = payload.get("args", {})
             if not isinstance(args, dict):
-                raise ToolParseError(
-                    "the tool block args were not an object"
+                _malformed(
+                    "the tool block args were not an object",
+                    match.start(), end,
                 )
+                continue
             calls.append((name, args))
             consumed.append((match.start(), end))
             continue
         if not isinstance(payload, dict):
-            raise ToolParseError("the tool block was not a JSON object")
+            _malformed(
+                "the tool block was not a JSON object",
+                match.start(), end,
+            )
+            continue
         name = payload.get("tool")
         if not isinstance(name, str) or not name:
-            raise ToolParseError("the tool block named no tool")
+            _malformed(
+                "the tool block named no tool", match.start(), end
+            )
+            continue
         args = payload.get("args", {})
         if not isinstance(args, dict):
-            raise ToolParseError("the tool block args were not an object")
+            _malformed(
+                "the tool block args were not an object",
+                match.start(), end,
+            )
+            continue
         calls.append((name, args))
         consumed.append((match.start(), end))
     plain = text
@@ -953,8 +991,11 @@ class ChatAgent:
                         {"role": "assistant", "content": stopped_reply}
                     )
                     return stopped_reply
+                skipped_blocks: list[str] = []
                 try:
-                    plain, tool_calls = parse_tool_calls(text)
+                    plain, tool_calls = parse_tool_calls(
+                        text, skipped=skipped_blocks
+                    )
                 except ToolParseError:
                     # The model garbled its own tool call. Never crash,
                     # never show the user JSON: ask in plain words.
@@ -965,11 +1006,36 @@ class ChatAgent:
                     )
                     self._history.append({"role": "assistant", "content": reply})
                     return reply
+                for _note in skipped_blocks:
+                    self._narrate(_note)
                 if not tool_calls:
-                    reply = plain or (
-                        "I did not get an answer out of that. Tell me what "
-                        "you want to do, and I will do it."
-                    )
+                    if skipped_blocks and not plain:
+                        # v0.39.0 (N75): nothing in the reply
+                        # could be read at all, so the old
+                        # plain-words recovery still applies,
+                        # with the skipped note added below.
+                        reply = (
+                            "I got mixed up there. Tell me in plain "
+                            "words what you want, for example: train "
+                            "LFM3 to write short replies, or: what "
+                            "projects do I have?"
+                        )
+                    else:
+                        reply = plain or (
+                            "I did not get an answer out of that. Tell me what "
+                            "you want to do, and I will do it."
+                        )
+                    if skipped_blocks:
+                        # v0.39.0 (N75): the skipped block is
+                        # named in the transcript, not hidden
+                        # behind the old mixed-up reply alone.
+                        reply = (
+                            reply.rstrip()
+                            + "\n\n"
+                            + "\n".join(
+                                dict.fromkeys(skipped_blocks)
+                            )
+                        )
                     if failed_tools:
                         names = ", ".join(dict.fromkeys(failed_tools))
                         note = (
@@ -990,7 +1056,31 @@ class ChatAgent:
                 # reply's raw text is stored once, with one tool
                 # result per call after it.
                 self._history.append({"role": "assistant", "content": text})
+                for _note in skipped_blocks:
+                    self._history.append(
+                        {"role": "tool", "content": _note}
+                    )
+                # v0.39.0 (N73): an exact-duplicate tool block in
+                # this one reply (same tool, same arguments) runs
+                # once. The duplicate is skipped and the
+                # transcript says so.
+                seen_calls: set[str] = set()
                 for name, args in tool_calls:
+                    call_key = json.dumps(
+                        [name, args or {}], sort_keys=True, default=str
+                    )
+                    if call_key in seen_calls:
+                        dup_note = (
+                            f"Skipped a duplicate tool call: {name} "
+                            "with the same details was already run "
+                            "in this reply, so it was not run again."
+                        )
+                        self._narrate(dup_note)
+                        self._history.append(
+                            {"role": "tool", "content": dup_note}
+                        )
+                        continue
+                    seen_calls.add(call_key)
                     if calls >= MAX_TOOL_CALLS:
                         self._history.append(
                             {"role": "assistant", "content": cap_reply}

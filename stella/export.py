@@ -3096,6 +3096,20 @@ def import_profile_export(
             merged_profile = True
         if created_profile or merged_profile:
             _base_ref_import_warnings(prof, warnings)
+        if profile_existed:
+            # v0.39.0 (N71): the package's report cards were
+            # skipped, because cards only come back when the
+            # import creates a new profile. Say so in the result
+            # instead of skipping them in silence.
+            _cards_src = path / "report-cards"
+            if _cards_src.is_dir() and any(_cards_src.iterdir()):
+                warnings.append(
+                    "the report cards in the package were not "
+                    f"brought back, because profile {slug!r} "
+                    "already existed. Report cards only come back "
+                    "when an import creates a new profile; the "
+                    "profile keeps the cards it already has."
+                )
         for proj, name in zip(blocks, names):
             # The name is recorded BEFORE the restore: a restore
             # that fails midway still created the project, and the

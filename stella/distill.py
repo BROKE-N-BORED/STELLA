@@ -257,6 +257,26 @@ def distill_dataset(
                     break
                 except StellaError as exc:
                     last_error = _plain_teacher_error(exc)
+                    if _attempt == 0:
+                        # v0.39.0 (N70): a retry is announced
+                        # before it starts, so the display never
+                        # sits motionless through a second full
+                        # wait. The retry itself keeps the full
+                        # timeout: a teacher that was still loading
+                        # on the first try can need the whole wait
+                        # on the second, and shortening it would
+                        # fail prompts that would have answered.
+                        emit({
+                            "type": "retrying",
+                            "index": index,
+                            "total": len(prompts),
+                            "prompt": prompt,
+                            "message": (
+                                f"prompt {index} of {len(prompts)} "
+                                "got no answer, so it is being "
+                                "asked again."
+                            ),
+                        })
             if last_error is not None:
                 failed.append(
                     {"prompt": prompt, "error": last_error}

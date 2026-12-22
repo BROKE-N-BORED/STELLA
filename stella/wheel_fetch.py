@@ -142,7 +142,7 @@ def wheels_from_report(report: dict) -> list[dict]:
                 "address"
             )
         name = _file_name(url)
-        if not name.endswith(".whl"):
+        if not name.lower().endswith(".whl"):
             raise CannotFetchError(
                 f"{name} is not a wheel file, so it cannot be "
                 "fetched and installed from local files"
@@ -223,14 +223,20 @@ def fetch_file(
     # downloading the wheel again — a re-download of the torch
     # wheel is the better part of a gigabyte.
     twin = dest_dir / _raw_file_name(url)
-    if (
-        twin != dest
-        and twin.is_file()
-        and _check_hash(twin, expected_sha256)
-    ):
-        os.replace(twin, dest)
-        _print(f"Renamed {twin.name} to {name}.")
-        return dest
+    if twin != dest and twin.is_file():
+        if _check_hash(twin, expected_sha256):
+            os.replace(twin, dest)
+            _print(f"Renamed {twin.name} to {name}.")
+            return dest
+        # v0.39.0 (N72): a twin whose hash does not match is a
+        # dead file: it can never be renamed into place and pip
+        # cannot use it under its encoded name either. Delete it
+        # instead of leaving it in the cache forever, and say so.
+        twin.unlink()
+        _print(
+            f"Removed {twin.name}: its contents did not match "
+            "the wheel it was saved as, so it could never be used."
+        )
     last_error: Exception | None = None
     for attempt in range(MAX_ATTEMPTS):
         have = part.stat().st_size if part.is_file() else 0
@@ -359,9 +365,12 @@ def fetch_file(
                 f"{delay:.0f} second(s), picking up where it stopped."
             )
             time.sleep(delay)
+    # v0.39.0 (N79): the user-facing words carry no raw error
+    # text. The detail stays on the exception as its cause, so a
+    # debug report or a log can still show what actually failed.
     raise WheelFetchError(
-        f"could not download {name}: {last_error or 'unknown error'}"
-    )
+        f"could not download {name}"
+    ) from last_error
 
 
 def fetch_wheels(
@@ -400,6 +409,13 @@ def fetch_wheels(
                 _opener=_opener, _print=_print,
             )
         except WheelFetchError as exc:
+            # v0.39.0 (N79): the detail behind the plain line
+            # goes to the log only, never to the user's screen.
+            import logging
+
+            logging.getLogger(__name__).debug(
+                "wheel download failed: %s", exc.__cause__ or exc
+            )
             _print(
                 f"stella: {exc}. Double-click Install Stella "
                 "Training in the Stella folder again to pick up "

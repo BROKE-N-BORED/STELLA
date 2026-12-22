@@ -321,7 +321,21 @@ def save_key(
     data = load_providers(home)
     entry: dict = {"api_key": key}
     if provider_id == "custom":
-        entry["base_url"] = (base_url or "").strip().rstrip("/")
+        cleaned_url = (base_url or "").strip().rstrip("/")
+        # v0.39.0 (N74): an address with a query string or a
+        # fragment can never work: Stella adds /chat/completions
+        # to the end of the address, so anything after a ? or a #
+        # would land in the middle of the endpoint. Refuse it at
+        # save time and say what is wrong, in plain words.
+        if "?" in cleaned_url or "#" in cleaned_url:
+            raise StellaError(
+                "that address has extra parts after a ? or a # "
+                "sign (a query string or a fragment). Stella adds "
+                "the last part of the address itself, so paste "
+                "only the plain address, with nothing after a ? "
+                "or a # in it."
+            )
+        entry["base_url"] = cleaned_url
         entry["model"] = (model or "").strip()
     data[provider_id] = entry
     _write_providers(providers_path(home), data)

@@ -1063,15 +1063,25 @@ def test_two_tool_blocks_count_as_two_calls(agent, monkeypatch):
 
 
 def test_malformed_second_block_gets_plain_words_recovery(agent):
-    """R47: a malformed second block gets the same garbled-call
-    recovery as the first — never a leak of raw JSON."""
+    """R47, updated in v0.39.0 (N75): a malformed second block no
+    longer discards the turn. The valid first block still runs,
+    the malformed one is noted as skipped in the transcript, and
+    no raw JSON ever leaks into the reply."""
     scripted = ScriptedChat(
         [tool_block("list_profiles") + "\n```tool\n{not json\n```"]
     )
     agent._chat_fn = scripted
     reply = agent.reply("list everything")
-    assert "I got mixed up there" in reply
     assert "{" not in reply
+    history_text = "\n".join(
+        m.get("content", "") for m in agent._history
+    )
+    assert "Skipped a tool block" in history_text
+    # The valid call ran: its result is in the history too.
+    assert any(
+        m.get("role") == "tool" and "profile" in m.get("content", "")
+        for m in agent._history
+    )
 
 
 def test_parse_json_fenced_tool_call():

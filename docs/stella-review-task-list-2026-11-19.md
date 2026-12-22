@@ -1,6 +1,6 @@
 # Stella review task list — 2026-11-19 (v0.34.0)
 
-Status: 69 DONE (N1-N18 in v0.35.0, N19-N37 in v0.36.0, N38-N55 in v0.37.0, N56-N69 in v0.38.0), 14 OPEN. This list comes from the full-product review of Stella v0.34.0 (commit 64269ca8). The full report is in docs/review-2026-11-19.md.
+Status: 83 DONE (N1-N18 in v0.35.0, N19-N37 in v0.36.0, N38-N55 in v0.37.0, N56-N69 in v0.38.0, N70-N83 in v0.39.0), 0 OPEN. This list comes from the full-product review of Stella v0.34.0 (commit 64269ca8). The full report is in docs/review-2026-11-19.md.
 
 The review produced 85 findings (0 P0, 18 P1, 37 P2, 30 P3). Two pairs of findings were merged into single tasks because they share one fix (chat repo-confirm: CH-F1 + CH-F8; base-name size fallbacks: NW-F3 + NW-F13), giving 83 tasks: 18 P1, 37 P2, 28 P3. Every finding is covered by exactly one task.
 
@@ -635,12 +635,16 @@ Each task gives: the title, the priority, what is wrong and why it matters, and 
 
 ### N70. A failing distill prompt silently burns two full timeouts (about 10 minutes at the default) with no sign of life between attempts
 
+**Status:** DONE in v0.39.0.
+
 - **Priority:** P3
 - **Source finding(s):** PI-F8 (audit-pipelines.md)
 - **What and why:** The distill retry loop re-runs a failed prompt once with no event emitted between attempts, so a dead or slow teacher costs two full per-prompt timeouts in silence — at the 300-second default the progress display sits motionless for ~10 minutes on a single prompt, indistinguishable from a hang. Fix: emit a 'retrying' progress event between attempts (and consider not retrying a timeout at full length).
 - **Evidence:** stella/distill.py distill_dataset retry loop (no emit). Audit: audit-pipelines.md PI-F8.
 
 ### N71. The rule 'import only brings report cards back for a newly created profile' is stated nowhere a user would see, and import gives no warning when cards were skipped
+
+**Status:** DONE in v0.39.0.
 
 - **Priority:** P3
 - **Source finding(s):** NW-F11 (audit-newcode.md)
@@ -649,12 +653,16 @@ Each task gives: the title, the priority, what is wrong and why it matters, and 
 
 ### N72. Wheel fetch leaves a hash-mismatching encoded-name twin in the cache forever, and an uppercase .WHL URL loses the resumable-download path
 
+**Status:** DONE in v0.39.0.
+
 - **Priority:** P3
 - **Source finding(s):** NW-F12 (audit-newcode.md)
 - **What and why:** Two small cache edges: (a) when a download lands under the %2B-encoded name with a mismatching hash, fetch_file neither removes nor reports the twin, so the cache keeps a permanent dead file (the v0.30.0 fix made the good copy win; the bad twin just lingers); (b) wheels_from_report requires an exact '.whl' suffix, so an uppercase .WHL URL throws CannotFetchError and silently falls back to a direct, non-resumable download. Fix: delete or report the mismatching twin, and match the suffix case-insensitively.
 - **Evidence:** stella/wheel_fetch.py:235-244, :158. Audit: audit-newcode.md NW-F12.
 
 ### N73. The same tool block twice in one chat reply runs twice, with real side effects (two profiles created)
+
+**Status:** DONE in v0.39.0.
 
 - **Priority:** P3
 - **Source finding(s):** CH-F7 (audit-chat.md)
@@ -663,12 +671,16 @@ Each task gives: the title, the priority, what is wrong and why it matters, and 
 
 ### N74. A custom provider address containing a query string becomes a nonsense endpoint, with no warning when it is saved
 
+**Status:** DONE in v0.39.0.
+
 - **Priority:** P3
 - **Source finding(s):** CH-F9 (audit-chat.md)
 - **What and why:** The custom provider path appends '/chat/completions' to the saved base URL unconditionally; a base URL pasted with a query string ('https://host/v1?foo=bar') becomes 'https://host/v1?foo=bar/chat/completions' — an endpoint that can never work, failing later as an unexplained provider error. Fix: validate the base URL at save time (no query string / fragment) and say what is wrong, or strip the query before appending.
 - **Evidence:** stella/providers.py:636-643. Audit: audit-chat.md CH-F9.
 
 ### N75. One malformed tool block discards the whole chat turn, including valid tool calls that came before it
+
+**Status:** DONE in v0.39.0.
 
 - **Priority:** P3
 - **Source finding(s):** CH-F10 (audit-chat.md)
@@ -677,12 +689,16 @@ Each task gives: the title, the priority, what is wrong and why it matters, and 
 
 ### N76. --quiet is accepted but does nothing on requant and export-gguf, though both print step-by-step progress
 
+**Status:** DONE in v0.39.0.
+
 - **Priority:** P3
 - **Source finding(s):** CL-F7 (audit-cli.md)
 - **What and why:** The flag is documented as silencing progress on the long-running commands, and its help names train, sleep, distill, and pull-weights. requant and export-gguf print the same kind of per-step progress but neither handler reads the quiet flag, so --quiet is silently ignored exactly where a script would want it. Fix: honour _is_quiet in both handlers, or name the exclusion in the help.
 - **Evidence:** stella/cli.py requant/export-gguf handlers (no _is_quiet read); CLI evidence 01-all-help.txt. Audit: audit-cli.md CL-F7.
 
 ### N77. --verbose changes nothing for ordinary failures, though its help says it prints the traceback when a command fails
+
+**Status:** DONE in v0.39.0.
 
 - **Priority:** P3
 - **Source finding(s):** CL-F8 (audit-cli.md)
@@ -691,12 +707,16 @@ Each task gives: the title, the priority, what is wrong and why it matters, and 
 
 ### N78. Saying No to a delete confirmation exits 1, but saying No to the Ollama replace question exits 0 — a script cannot tell a deliberate No from a failure on the delete path
 
+**Status:** DONE in v0.39.0.
+
 - **Priority:** P3
 - **Source finding(s):** CL-F9 (audit-cli.md)
 - **What and why:** The delete confirms treat a No as an error exit while the export replace question treats it as a clean stop. Both are 'the user changed their mind'; the exit codes should agree (0, with the 'Kept …' line, is the friendlier convention and the one export already uses). Fix: make the delete confirms exit 0 on a deliberate No, keeping real failures at 1.
 - **Evidence:** stella/cli.py:1357, :1424 vs :1798; CLI evidence 06-confirms2.txt. Audit: audit-cli.md CL-F9.
 
 ### N79. The wheel download failure line shows the user a raw Python error before the installer's own plain-words lines
+
+**Status:** DONE in v0.39.0.
 
 - **Priority:** P3
 - **Source finding(s):** IN-F5 (audit-installer.md)
@@ -705,12 +725,16 @@ Each task gives: the title, the priority, what is wrong and why it matters, and 
 
 ### N80. Three of the four double-click launcher scripts ship in the zip without the executable bit (harmless today, against the project's own zip rule)
 
+**Status:** DONE in v0.39.0.
+
 - **Priority:** P3
 - **Source finding(s):** IN-F6 (audit-installer.md)
 - **What and why:** install_launcher.py, install_training_launcher.py, and uninstall_launcher.py are stored 0o100644 while repair_launcher.py is 0o100755. Nothing breaks today — every .desktop Exec line runs them through python3, proven end-to-end in the scratch install — but the project's zip rule says launchers ship executable, and any future direct-exec path would fail on exactly the files a user double-clicks. Fix: set the executable bit on the three launchers in the zip build, like the repair launcher already has.
 - **Evidence:** zip listing of the shipped stella-v0.34.zip; contrast install.sh stored 0o100755. Audit: audit-installer.md IN-F6.
 
 ### N81. The Export and import topic's export list omits the refusal-probe results that its own import list (two sentences later) includes — and the code does export them
+
+**Status:** DONE in v0.39.0.
 
 - **Priority:** P3
 - **Source finding(s):** DC-F7 (audit-docs.md)
@@ -719,12 +743,16 @@ Each task gives: the title, the priority, what is wrong and why it matters, and 
 
 ### N82. FORMAT.md's example export manifest still says stella_version 0.29.0 in a tree that writes 0.34.0
 
+**Status:** DONE in v0.39.0.
+
 - **Priority:** P3
 - **Source finding(s):** DC-F8 (audit-docs.md)
 - **What and why:** The format doc's example manifest shows 'stella_version': '0.29.0' — five versions stale by the project's own convention (the earlier review's R129 established keeping this example current). Nothing breaks; the doc just quietly drifts. Fix: bump the example to 0.34.0.
 - **Evidence:** docs/FORMAT.md:66; stella/model.py:35 (STELLA_VERSION = '0.34.0'). Audit: audit-docs.md DC-F8.
 
 ### N83. The Chat topic uses 'validation loss' — a term explained nowhere in the guide
+
+**Status:** DONE in v0.39.0.
 
 - **Priority:** P3
 - **Source finding(s):** DC-F9 (audit-docs.md)

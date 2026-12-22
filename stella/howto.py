@@ -54,7 +54,7 @@ the model:
 4. Recipe. Stella measures this PC and picks the training
    recipe. Nothing to set.
 5. Train. Run it. This takes hours on CPU.
-6. Check. Validation loss and the refusal probe.
+6. Check. The loss number and the refusal probe.
 7. Export. A GGUF file and an Ollama model.
 8. Test and back up. Try the tuned model, keep the export safe.
 
@@ -285,9 +285,16 @@ or move to another PC. File menu, then Export project, and pick a
 folder.
 
 The package holds: the project record, your notes,
-the checkpoints, the sleep cycles, and the trained adapter if
-there is one. The base model weights are not included. They are
+the checkpoints, the sleep cycles, the refusal-probe results,
+and the trained adapter if there is one. The base model weights are not included. They are
 gigabytes, and the other PC downloads them the same way you did.
+
+Report cards travel with a profile export too, and the rule
+for them is plain: report cards only come back when the import
+creates a new profile. If the profile is already on this PC,
+the import keeps the cards that profile already has, the
+package's cards are skipped, and the import result warns you
+that they were skipped.
 
 Import brings a package back in. File menu, then Import package, and
 pick the export folder. It creates the profile if it is not there

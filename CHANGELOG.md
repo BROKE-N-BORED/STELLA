@@ -1,5 +1,67 @@
 # Changelog
 
+## v0.39.0 - 2026-12-21
+
+The second half of the P3 polish fixes from the full-product
+review of v0.34.0, and the last batch of that review: fourteen
+small places where Stella stayed silent, repeated itself, or
+showed the user words meant for a programmer.
+
+- When a distill prompt gets no answer and is asked again,
+  the run now says so with a "retrying" progress event before
+  the second try starts. The display no longer sits
+  motionless through a second full wait. The retry keeps the
+  full timeout, because a teacher that was still loading on
+  the first try can need the whole wait on the second.
+- Importing a profile package over a profile that already
+  exists now warns in the import result that the package's
+  report cards were not brought back. The Export and import
+  topic in How to Use states the rule plainly: report cards
+  only come back when the import creates a new profile.
+- The wheel cache no longer keeps a dead file forever: a
+  wheel saved under its percent-encoded name whose contents
+  do not match its hash is removed, with a line saying so,
+  and the wheel is fetched fresh. A wheel address ending in
+  an uppercase .WHL now takes the resumable download path
+  instead of falling back to a direct download.
+- In chat, an exact duplicate tool block in a single reply
+  (same tool, same details) now runs once. The duplicate is
+  skipped, and the transcript says it was skipped.
+- One malformed tool block in a chat reply no longer
+  discards the whole turn: the valid tool blocks still run,
+  and the transcript notes the block that was skipped.
+- A custom provider address with a query string or a
+  fragment (anything after a ? or a # sign) is refused when
+  it is saved, with a plain-words explanation of what is
+  wrong. Before, Stella added the last part of the address
+  after those parts and built an endpoint that could never
+  work.
+- The --quiet flag now works on the requant and export-gguf
+  commands: their step-by-step progress goes silent, and
+  the final summary still prints.
+- The --verbose flag now prints the traceback for ordinary
+  failures too, not only for unexpected ones. Without the
+  flag, failure output is exactly as before.
+- Saying No at a delete confirmation on the command line
+  now exits 0 with the "Kept ..." line, matching the Ollama
+  replace question. This covers deleting a profile or a
+  project forever, deleting a checkpoint, pruning
+  checkpoints, deleting a sleep cycle, and pruning sleep
+  cycles. Real failures still exit 1.
+- When a wheel download fails, the line the user sees is
+  now plain: "could not download" plus the file name, with
+  no raw error text. The error detail goes to the log only.
+- All four double-click launcher scripts now ship in the
+  zip with the executable bit set, following the project's
+  own zip rule.
+- The Export and import topic's export list now includes
+  the refusal-probe results, matching its import list.
+- The example export manifest in docs/FORMAT.md now shows
+  the current version, 0.39.0.
+- The Chat topic in How to Use now says "the loss number"
+  instead of "Validation loss", matching the Training
+  topic's wording.
+
 ## v0.38.0 - 2026-12-21
 
 The first half of the P3 polish fixes from the full-product

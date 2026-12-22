@@ -344,9 +344,10 @@ def test_cli_delete_checkpoint_prompts(store, home, monkeypatch, capsys):
     _write_checkpoint_dir(ckpts / "step-10", 10)
     _write_checkpoint_dir(ckpts / "step-20", 20)
     args = _cli_args(profile="tiny", name="proof", step=10)
+    # v0.39.0 (N78): a deliberate No is a clean stop, exit 0.
     assert _run_cli_cmd(
         monkeypatch, home, cmd_delete_checkpoint, args, stdin="n\n"
-    ) == 1
+    ) == 0
     assert (ckpts / "step-10").is_dir()
     assert _run_cli_cmd(
         monkeypatch, home, cmd_delete_checkpoint, args, stdin="y\n"
@@ -387,9 +388,10 @@ def test_cli_prune_checkpoints(store, home, monkeypatch, capsys):
     old = time.time() - ORPHAN_GRACE_SECONDS - 60
     os.utime(ckpts / "step-60", (old, old))
     args = _cli_args(profile="tiny", name="proof", keep=2)
+    # v0.39.0 (N78): a deliberate No exits 0.
     assert _run_cli_cmd(
         monkeypatch, home, cmd_prune_checkpoints, args, stdin="n\n"
-    ) == 1
+    ) == 0
     assert (ckpts / "step-10").is_dir()
     args = _cli_args(profile="tiny", name="proof", keep=2, yes=True)
     assert _run_cli_cmd(monkeypatch, home, cmd_prune_checkpoints, args) == 0
@@ -1245,14 +1247,16 @@ def test_cli_purge_profile_prompts(store, home, monkeypatch, capsys):
 
     store.create_profile("p1")
     args = _cli_args(name="p1", purge=True)
+    # v0.39.0 (N78): a deliberate No exits 0.
     assert _run_cli_cmd(
         monkeypatch, home, cmd_delete_profile, args, stdin="n\n"
-    ) == 1
+    ) == 0
     assert store.get_profile("p1") is not None
     assert "Delete profile 'p1' forever?" in capsys.readouterr().err
+    # v0.39.0 (N78): EOF counts as No, so it exits 0 too.
     assert _run_cli_cmd(
         monkeypatch, home, cmd_delete_profile, args, stdin=""
-    ) == 1
+    ) == 0
     assert store.get_profile("p1") is not None
     assert _run_cli_cmd(
         monkeypatch, home, cmd_delete_profile, args, stdin="y\n"
@@ -1280,9 +1284,10 @@ def test_cli_purge_project_prompts(store, home, monkeypatch):
     store.create_profile("p1")
     store.create_project("p1", "proj")
     args = _cli_args(profile="p1", name="proj", purge=True)
+    # v0.39.0 (N78): a deliberate No exits 0.
     assert _run_cli_cmd(
         monkeypatch, home, cmd_delete_project, args, stdin="n\n"
-    ) == 1
+    ) == 0
     assert store.get_project("p1", "proj") is not None
     args = _cli_args(profile="p1", name="proj", purge=True, yes=True)
     assert _run_cli_cmd(monkeypatch, home, cmd_delete_project, args) == 0

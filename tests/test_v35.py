@@ -41,7 +41,7 @@ def need_torch():
 
 
 def test_version_is_0_37_0_everywhere(home):
-    assert STELLA_VERSION == "0.38.0"
+    assert STELLA_VERSION == "0.39.0"
     env = dict(os.environ)
     env["STELLA_HOME"] = str(home)
     res = subprocess.run(
@@ -49,7 +49,7 @@ def test_version_is_0_37_0_everywhere(home):
         cwd=ROOT, env=env, capture_output=True, text=True, timeout=60,
     )
     assert res.returncode == 0
-    assert "0.38.0" in res.stdout
+    assert "0.39.0" in res.stdout
 
 
 # -- N1: the ggml tensor-type table ---------------------------------
@@ -726,7 +726,8 @@ def test_cli_sleep_delete_asks_first_and_no_keeps(home, monkeypatch, capsys):
     cdir = _plant_cycle(home)
     monkeypatch.setattr("sys.stdin", io.StringIO("n\n"))
     code = cli_mod.main(["sleep-delete", "p1", "proj", "1"])
-    assert code == 1
+    # v0.39.0 (N78): a deliberate No is a clean stop, exit 0.
+    assert code == 0
     assert cdir.is_dir()
     assert "forever" in capsys.readouterr().err
 
@@ -762,7 +763,8 @@ def test_cli_sleep_prune_asks_first(home, monkeypatch, capsys):
     save_sleep_manifest(store, "p1", "proj", manifest)
     monkeypatch.setattr("sys.stdin", io.StringIO("\n"))
     code = cli_mod.main(["sleep-prune", "p1", "proj", "--keep", "1"])
-    assert code == 1
+    # v0.39.0 (N78): an empty answer counts as No, exit 0.
+    assert code == 0
     assert cdir1.is_dir()
 
 

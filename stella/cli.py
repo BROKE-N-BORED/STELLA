@@ -901,7 +901,9 @@ def cmd_delete_profile(args) -> int:
                 "This cannot be undone."
             ):
                 print(f"Kept profile {args.name!r}.", file=sys.stderr)
-                return 1
+                # v0.39.0 (N78): a deliberate No is a clean stop,
+                # exit 0, like the Ollama replace question.
+                return 0
         store.purge_profile(args.name)
         if _as_json(args):
             # R52: the structured form — what happened, no prose.
@@ -1057,7 +1059,8 @@ def cmd_delete_project(args) -> int:
                 print(
                     f"Kept project {args.name!r}.", file=sys.stderr
                 )
-                return 1
+                # v0.39.0 (N78): a deliberate No exits 0.
+                return 0
         store.purge_project(args.profile, args.name)
         if _as_json(args):
             # R52: the structured form — what happened, no prose.
@@ -1367,7 +1370,8 @@ def cmd_delete_checkpoint(args) -> int:
             print(
                 f"Kept checkpoint step-{args.step}.", file=sys.stderr
             )
-            return 1
+            # v0.39.0 (N78): a deliberate No exits 0.
+            return 0
     result = delete_checkpoint(store, args.profile, args.name, args.step)
     if _as_json(args):
         _print_json({
@@ -1427,7 +1431,8 @@ def cmd_prune_checkpoints(args) -> int:
             "This cannot be undone."
         ):
             print("Kept every checkpoint.", file=sys.stderr)
-            return 1
+            # v0.39.0 (N78): a deliberate No exits 0.
+            return 0
     result = prune_checkpoints(store, args.profile, args.name, keep=keep)
     reaped = reap_orphan_checkpoints(store, args.profile, args.name)
     if _as_json(args):
@@ -1748,7 +1753,14 @@ def cmd_export_gguf(args) -> int:
 
     store = _store()
 
+    # v0.39.0 (N76): --quiet silences the step-by-step progress
+    # here too. The estimate and the phase lines go quiet; the
+    # final result lines still print.
+    quiet = _is_quiet(args)
+
     def on_event(event: dict):
+        if quiet:
+            return
         # T109: a line per phase, so a multi-minute export is never
         # silent — the merge line first, then convert, then quantize.
         # T152: the merge's base load is said too, with the model name.
@@ -1765,14 +1777,15 @@ def cmd_export_gguf(args) -> int:
     try:
         from .gguf import estimate_export, format_export_estimate
 
-        print(
-            format_export_estimate(
-                estimate_export(
-                    store, args.profile, args.project, quant=args.quant
-                )
-            ),
-            flush=True,
-        )
+        if not quiet:
+            print(
+                format_export_estimate(
+                    estimate_export(
+                        store, args.profile, args.project, quant=args.quant
+                    )
+                ),
+                flush=True,
+            )
     except StellaError:
         pass
 
@@ -2220,7 +2233,8 @@ def cmd_sleep_delete(args) -> int:
             print(
                 f"Kept sleep cycle {args.cycle}.", file=sys.stderr
             )
-            return 1
+            # v0.39.0 (N78): a deliberate No exits 0.
+            return 0
     result = delete_sleep_cycle(
         store, args.profile, args.project, args.cycle
     )
@@ -2261,7 +2275,8 @@ def cmd_sleep_prune(args) -> int:
             f"{args.keep}? This cannot be undone."
         ):
             print("Kept every sleep cycle.", file=sys.stderr)
-            return 1
+            # v0.39.0 (N78): a deliberate No exits 0.
+            return 0
     result = prune_sleep_cycles(
         store, args.profile, args.project, keep=args.keep
     )
@@ -2401,7 +2416,14 @@ def _fmt_size(n: int) -> str:
 def cmd_requant(args) -> int:
     from .requant import requant_model
 
+    # v0.39.0 (N76): --quiet silences the step-by-step progress
+    # here too, like train and the other long commands. The
+    # final summary still prints.
+    quiet = _is_quiet(args)
+
     def on_event(event: dict):
+        if quiet:
+            return
         kind = event.get("type")
         if kind == "found":
             source_quant = event.get("source_quant") or "unknown quant"
@@ -3820,6 +3842,13 @@ def main(argv: list[str] | None = None) -> int:
         # returns 3 from cmd_probe, not through here.
         if _as_json(args):
             _print_json({"ok": False, "error": str(exc)})
+        # v0.39.0 (N77): --verbose prints the traceback for an
+        # ordinary failure too, not only for the catch-all below.
+        # Without the flag the output is exactly as before.
+        if getattr(args, "verbose", False):
+            import traceback
+
+            traceback.print_exc()
         print(f"stella: {exc}", file=sys.stderr)
         return 1
     except Exception as exc:
