@@ -1,5 +1,5 @@
 STELLA task list from the full product review of 2026-12-22 (build v0.39.0)
-Status: 22 of 72 tasks are DONE (S1-S22, in v0.40.0-v0.41.0); 50 tasks are OPEN.
+Status: 37 of 72 tasks are DONE (S1-S37, in v0.40.0-v0.42.0); 35 tasks are OPEN.
 83 findings from nine area audits, folded into 72 tasks. No P0 emergencies.
 The detailed list with evidence for every task is in stella-review-task-list-2026-12-22.md.
 
@@ -28,21 +28,21 @@ S19. Chat's failed-step note is dropped on some exits and misses some failure wo
 S20. The repeated-step dedupe only works inside one model reply — DONE in v0.41.0
 S21. The distill retry announcement is emitted but no screen shows it — DONE in v0.41.0
 S22. The bridge command never falls back to the live Hugging Face lookup — DONE in v0.41.0
-S23. The live hub lookup can offer a vision variant for a plain text tag
-S24. Distill saves the teacher's thinking traces as training answers
-S25. Cloning a project silently turns auto settings into manual settings
-S26. Exporting a profile silently leaves a damaged project out of the package
-S27. The profiles list prints the Ollama tag under the word base
-S28. Answering No at a destructive prompt prints no JSON document
-S29. Export commands print a package size before a refusal
-S30. Doctor check messages and script help texts hand the user a terminal instead of the double-click
-S31. Uninstall never mentions the Hugging Face weights cache, and the pip cache is silently kept under --yes
-S32. The training install finish message recommends a command that may not exist yet
-S33. The probe gate accepts any prompt count and any prompts version
-S34. Validation loss tokenizes the whole validation set and only then applies its cap
-S35. Fixed-time waits after cancel are the test suite's main fragility
-S36. The gui test marker covers only one file, so the GUI suite cannot be run or skipped as a group
-S37. Two modules are genuinely thin on tests, and the desktop validation tests can skip to green
+S23. The live hub lookup can offer a vision variant for a plain text tag — DONE in v0.42.0
+S24. Distill saves the teacher's thinking traces as training answers — DONE in v0.42.0
+S25. Cloning a project silently turns auto settings into manual settings — DONE in v0.42.0
+S26. Exporting a profile silently leaves a damaged project out of the package — DONE in v0.42.0
+S27. The profiles list prints the Ollama tag under the word base — DONE in v0.42.0
+S28. Answering No at a destructive prompt prints no JSON document — DONE in v0.42.0
+S29. Export commands print a package size before a refusal — DONE in v0.42.0
+S30. Doctor check messages and script help texts hand the user a terminal instead of the double-click — DONE in v0.42.0
+S31. Uninstall never mentions the Hugging Face weights cache, and the pip cache is silently kept under --yes — DONE in v0.42.0
+S32. The training install finish message recommends a command that may not exist yet — DONE in v0.42.0
+S33. The probe gate accepts any prompt count and any prompts version — DONE in v0.42.0
+S34. Validation loss tokenizes the whole validation set and only then applies its cap — DONE in v0.42.0
+S35. Fixed-time waits after cancel are the test suite's main fragility — DONE in v0.42.0
+S36. The gui test marker covers only one file, so the GUI suite cannot be run or skipped as a group — DONE in v0.42.0
+S37. Two modules are genuinely thin on tests, and the desktop validation tests can skip to green — DONE in v0.42.0
 
 NICE TO HAVE (P3, 35 tasks)
 S38. Argument errors print no JSON document in --json mode

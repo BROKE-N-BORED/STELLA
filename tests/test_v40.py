@@ -10,6 +10,7 @@ stops loading every row, val_fraction is validated, a base
 test run states its training-stack skip count, and one
 central version pin test covers every version surface.
 """
+
 import json
 import os
 import subprocess
@@ -23,6 +24,10 @@ import stella.train as train_mod
 from stella.chat_agent import ChatAgent
 from stella.model import STELLA_VERSION, StellaError, Store
 from test_gguf import FakeRunner, _fake_merge_adapter
+
+# v0.42.0 (S36): this file opens a MainWindow - the gui
+# marker applies at module level, like test_gui.py.
+pytestmark = pytest.mark.gui
 
 ROOT = Path(__file__).resolve().parent.parent
 

@@ -9,6 +9,7 @@ offerable, Hub unreachable), and all four walls — the download
 button, the train pre-check, and the chat tools. The bridge map
 still wins: a mapped tag never triggers a search.
 """
+
 import json
 import os
 import subprocess
@@ -35,6 +36,10 @@ from stella.hub_lookup import (
     search_terms,
 )
 from stella.model import STELLA_VERSION
+
+# v0.42.0 (S36): this file opens a MainWindow - the gui
+# marker applies at module level, like test_gui.py.
+pytestmark = pytest.mark.gui
 
 ROOT = Path(__file__).resolve().parent.parent
 

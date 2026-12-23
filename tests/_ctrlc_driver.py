@@ -24,6 +24,9 @@ def _fake_train(store, profile, project, **kwargs):
     stubborn = kwargs.get("stubborn", False)
     total = 200  # ~10 s at 0.05 s/step: long enough to interrupt
     on_event({"type": "started", "total_steps": total, "rank": 8})
+    # v0.42.0 (S35): a started marker, so the tests can poll for
+    # "the run is under way" instead of sleeping a fixed 2 s.
+    (store.home / "train-started").write_text("started\n")
     step = 0
     while step < total:
         time.sleep(0.05)

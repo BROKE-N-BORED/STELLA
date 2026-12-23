@@ -12,10 +12,11 @@ set -euo pipefail
 # T186: --help answers with usage and exits 0, without installing
 # anything. Checked before DIR resolution, so nothing happens at all.
 if [ "${1:-}" = "--help" ]; then
-  echo "Usage: bash install-training.sh [--help]"
+  echo "Usage: double-click Install Stella Training in this folder, or run: bash install-training.sh [--help]"
   echo "Adds the training packages (torch CPU, transformers, peft,"
   echo "accelerate) to Stella's private .venv. About 2 GB."
-  echo "Run bash install.sh first."
+  echo "Double-click Install Stella first if Stella is not installed"
+  echo "yet, or run bash install.sh from a terminal."
   exit 0
 fi
 
@@ -176,8 +177,7 @@ if ! "$DIR/.venv/bin/python" -m stella.install receipt "$DIR" "$HOME" "$STELLA_V
 fi
 
 echo ""
-echo "Training packages installed. Next: pull the base weights, e.g."
-echo "  stella pull-weights LiquidAI/LFM3-1.7B"
-echo "or set the profile base_ref to LiquidAI/LFM3-1.7B and let the"
-echo "first training run download them (about 3.5 GB)."
-echo "Then train from the Stella window, or: stella train <profile> <project>"
+echo "Training packages installed."
+echo "Next: open Stella from the menu; the first training run downloads"
+echo "the base weights on its own (about 3.5 GB for the usual base)."
+echo "From a new terminal, the same download is: stella pull-weights LiquidAI/LFM3-1.7B"

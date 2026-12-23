@@ -1,5 +1,6 @@
 """v0.22.0 tests — the packages/CLI/tree slice (T170, T171, T172,
 T173, T174, T180, T181, T184, T185, T186, T187)."""
+
 import json
 import os
 import shutil
@@ -10,6 +11,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+
+# v0.42.0 (S36): this file opens a MainWindow - the gui
+# marker applies at module level, like test_gui.py.
+pytestmark = pytest.mark.gui
 
 ROOT = Path(__file__).resolve().parent.parent
 

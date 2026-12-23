@@ -3413,7 +3413,8 @@ def test_second_job_is_refused_in_plain_words(window, monkeypatch, qapp):
     assert any("already running" in s for s in said)
     assert any("cancel it first" in s for s in said)
     window.job_card.cancel_btn.click()
-    QTest.qWait(500)
+    _wait_for_job(window, qapp)
+    assert window._job_worker is None or not window._job_worker.isRunning()
 
 
 def test_train_refused_while_job_runs_and_names_it(window, monkeypatch, qapp):
@@ -3441,7 +3442,8 @@ def test_train_refused_while_job_runs_and_names_it(window, monkeypatch, qapp):
     assert window._train_worker is None
     assert any("Refusal probe is already running" in s for s in said)
     window.job_card.cancel_btn.click()
-    QTest.qWait(500)
+    _wait_for_job(window, qapp)
+    assert window._job_worker is None or not window._job_worker.isRunning()
 
 
 def test_install_training_button_runs_install_with_progress(
@@ -3492,7 +3494,8 @@ def test_install_training_button_disabled_while_job_runs(
     window._refresh_go()
     assert not window.install_training_btn.isEnabled()
     window.job_card.cancel_btn.click()
-    QTest.qWait(500)
+    _wait_for_job(window, qapp)
+    assert window._job_worker is None or not window._job_worker.isRunning()
     window._refresh_go()
     assert window.install_training_btn.isEnabled()
 
@@ -3522,7 +3525,8 @@ def test_probe_refused_while_export_runs(window, monkeypatch, qapp):
     assert window._job_worker is first
     assert any("Exporting GGUF is already running" in s for s in said)
     window.job_card.cancel_btn.click()
-    QTest.qWait(500)
+    _wait_for_job(window, qapp)
+    assert window._job_worker is None or not window._job_worker.isRunning()
 
 
 def test_start_job_worker_itself_refuses_a_second_job(window, qapp):
@@ -3547,7 +3551,8 @@ def test_start_job_worker_itself_refuses_a_second_job(window, qapp):
     assert window._start_job_worker(job, "Another job", False) is False
     assert window._job_worker is first
     window.job_card.cancel_btn.click()
-    QTest.qWait(500)
+    _wait_for_job(window, qapp)
+    assert window._job_worker is None or not window._job_worker.isRunning()
 
 
 def test_close_during_job_waits_with_feedback_and_closes(window, qapp):
@@ -6345,9 +6350,17 @@ def test_export_offers_preview_and_go_back_cancels(
     # R4: the probe must PASS the gate for the preview to open —
     # a rising (failed-gate) result on this governing profile
     # would refuse the export before the preview.
+    # v0.42.0 (S33): the saved result is a current one - the
+    # current prompts version and the full fast set - so the
+    # gate passes it, as a real current probe run would.
+    _result = _probe_result(rising=False)
+    _result["prompts_version"] = 3
+    _result["probe_set"] = "fast"
+    _result["before"]["total"] = 24
+    _result["after"]["total"] = 24
     (
         seeded.project_dir("lfm3-tool", "tool-calls") / "probe_results.json"
-    ).write_text(json.dumps(_probe_result(rising=False)))
+    ).write_text(json.dumps(_result))
     opened = []
     monkeypatch.setattr(
         ProbeResultsDialog, "exec",
@@ -6378,9 +6391,17 @@ def test_export_preview_export_goes_ahead(window, seeded, monkeypatch, qapp):
     _select_session(window)
     # R4: the probe must PASS the gate for the preview to open —
     # see test_export_offers_preview_and_go_back_cancels.
+    # v0.42.0 (S33): the saved result is a current one - the
+    # current prompts version and the full fast set - so the
+    # gate passes it, as a real current probe run would.
+    _result = _probe_result(rising=False)
+    _result["prompts_version"] = 3
+    _result["probe_set"] = "fast"
+    _result["before"]["total"] = 24
+    _result["after"]["total"] = 24
     (
         seeded.project_dir("lfm3-tool", "tool-calls") / "probe_results.json"
-    ).write_text(json.dumps(_probe_result(rising=False)))
+    ).write_text(json.dumps(_result))
     opened = []
     monkeypatch.setattr(
         ProbeResultsDialog, "exec",

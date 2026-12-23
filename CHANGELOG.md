@@ -1,5 +1,83 @@
 # Changelog
 
+## v0.42.0 - 2026-12-22
+
+The P2 second-half batch (S23 to S37) of the review finish
+run from the full product review of 2026-12-22: fifteen
+places where a lookup offered the wrong model, a success
+message stayed silent about something it left out, a gate
+trusted stale evidence, or the test suite waited on a clock
+instead of a state. No capability is removed; each fix makes
+an existing promise true.
+
+- The live Hugging Face lookup no longer offers a vision or
+  vl variant for a plain text tag: a repo name carrying a
+  variant word the tag does not carry is not this model, the
+  same way a repo naming a size the tag never mentions is
+  not offered.
+- Distill strips a leading think block from each teacher
+  reply before saving it, so the dataset holds the teacher's
+  answers, not its scratch work. A reply that is only a
+  think block counts as an empty answer.
+- Cloning a project keeps its settings source: an auto clone
+  stays auto and re-picks its settings at run start like its
+  original, and a manual clone stays manual.
+- Exporting a profile names any damaged project it had to
+  skip: in the export result, in the package README, and in
+  the CLI and window messages. The export still succeeds
+  for the healthy projects.
+- The profiles list prints both fields with honest labels
+  (tag: ... base: ...), with a dash for whichever is unset.
+  The --json document is unchanged.
+- In --json mode, answering No at a confirming prompt now
+  prints one kept document ({"ok": true, "action": "kept",
+  "deleted": false}) on stdout, like the success and error
+  paths already did. The prompt and the kept wording stay on
+  stderr, the exit stays 0, and plain mode is unchanged.
+- The export commands hold the package-size line until the
+  export returns, so a refusal never follows a size line for
+  a package that does not exist. A successful export prints
+  the same lines as before.
+- Doctor check messages and the three script --help texts
+  name the double-click route first (Repair Stella, Install
+  Stella, Install Stella Training, Uninstall Stella), with
+  the terminal form second where it belongs. The
+  empty-profiles CLI hint spells "stella create-profile ..."
+  like the rest of the program.
+- Uninstall gives the Hugging Face hub cache the wheel
+  cache's treatment: measured, offered for removal with a
+  default of No above a size threshold, and named in the
+  closing lines either way. It is a shared cache, so it is
+  never deleted silently. The pip cache is tracked the same
+  way, with a closing line naming it and its size when kept,
+  in every mode including --yes.
+- The training install finish message leads with the window
+  path: open Stella from the menu, and the first training
+  run downloads the base weights on its own.
+- The probe gate fails closed on stale evidence: a recorded
+  total that does not match the prompt count of the set the
+  profile's role would run now, or a prompts version older
+  than the current one, refuses with "run the probe again"
+  wording. A current full-set result still passes.
+- Validation loss slices its examples to the cap before
+  tokenizing, instead of tokenizing the whole validation
+  set and scoring only the first rows. The reported loss
+  and the partial-coverage note are identical.
+- The five fixed-wait cancel tests in the GUI suite, the
+  fixed sleeps in the CLI Ctrl+C tests, and the download
+  progress test now poll a real state with a bounded
+  deadline instead of sleeping a fixed time. Same
+  assertions, same coverage.
+- The gui test marker now applies at module level in every
+  test file that opens a window, and the guard test asserts
+  it for each one, so -m gui selects all window tests and
+  -m "not gui" selects none of them.
+- Direct in-process tests now cover the install receipt
+  round-trip, the button press-dip filter's press and
+  release, and the debug-log command entry. The combined
+  desktop-validate and shellcheck test is split into two
+  tests that each skip or fail on their own tool.
+
 ## v0.41.0 - 2026-12-22
 
 The P2 first-half batch (S9 to S22) of the review finish run

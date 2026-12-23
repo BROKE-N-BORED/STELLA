@@ -1699,10 +1699,13 @@ def test_uninstall_offers_to_clear_the_pip_cache(tmp_path):
 
 
 def test_uninstall_keeps_pip_cache_when_yes_or_tiny(tmp_path):
-    """R116: --yes asks nothing, so the pip cache is kept without
-    an offer; and a cache below the (default 100 MB) threshold is
-    not worth asking about, so no offer appears either."""
-    # --yes: no offer, cache kept.
+    """R116, updated by v0.42.0 (S31): --yes asks nothing, so
+    the pip cache is kept without an offer - but it is no
+    longer kept silently: the closing lines name it and its
+    size in every mode. A cache below the (default 100 MB)
+    threshold is not worth asking about, so no offer appears
+    either, and the closing line still names it."""
+    # --yes: no offer, cache kept, closing line names it.
     tree = copy_tree(tmp_path)
     home = make_home(tmp_path)
     installed(tree, home)
@@ -1712,16 +1715,20 @@ def test_uninstall_keeps_pip_cache_when_yes_or_tiny(tmp_path):
         env_extra={"STELLA_UNINSTALL_PIP_CACHE_MIN_KB": "1"},
     )
     assert res.returncode == 0, res.stdout + res.stderr
-    assert "pip cache" not in res.stdout
+    assert "Remove it?" not in res.stdout
+    assert "The pip cache in" in res.stdout
+    assert "is still on this PC" in res.stdout
     assert cache.is_dir()
-    # Tiny cache, default threshold: no offer, cache kept.
+    # Tiny cache, default threshold: no offer, cache kept, and
+    # the closing line names it too.
     tree2 = copy_tree(tmp_path, "stella2")
     home2 = make_home(tmp_path, "home2")
     installed(tree2, home2)
     cache2 = _plant_pip_cache(home2)
     res = run_script(tree2, home2, "uninstall.sh", input_text="\n")
     assert res.returncode == 0, res.stdout + res.stderr
-    assert "pip cache" not in res.stdout
+    assert "Remove it?" not in res.stdout
+    assert "The pip cache in" in res.stdout
     assert cache2.is_dir()
 
 
@@ -1738,26 +1745,34 @@ def test_ci_runs_lint_and_scheduled_runs():
     assert "desktop-file-utils" in ci_text
 
 
-def test_desktop_files_validate_and_scripts_shellcheck_clean():
-    """R120: the checks CI runs, when the tools are available in
-    the sandbox — every .desktop file validates, every script
-    shellchecks clean (the lint job runs them for real in CI)."""
+def test_desktop_files_validate_clean():
+    """R120, split by v0.42.0 (S37): the desktop-file half of
+    the old combined test, standing or skipping on its own
+    tool - every .desktop file validates (the lint job runs
+    them for real in CI)."""
     validator = shutil.which("desktop-file-validate")
+    if validator is None:
+        pytest.skip("desktop-file-validate not installed")
+    res = subprocess.run(
+        [validator, *[str(p) for p in ROOT.glob("*.desktop")]],
+        capture_output=True, text=True,
+    )
+    assert res.returncode == 0, res.stdout + res.stderr
+
+
+def test_scripts_shellcheck_clean():
+    """R120, split by v0.42.0 (S37): the shellcheck half of
+    the old combined test, standing or skipping on its own
+    tool - every script shellchecks clean (the lint job runs
+    them for real in CI)."""
     shellcheck = shutil.which("shellcheck")
-    if validator is None and shellcheck is None:
-        pytest.skip("neither desktop-file-validate nor shellcheck installed")
-    if validator is not None:
-        res = subprocess.run(
-            [validator, *[str(p) for p in ROOT.glob("*.desktop")]],
-            capture_output=True, text=True,
-        )
-        assert res.returncode == 0, res.stdout + res.stderr
-    if shellcheck is not None:
-        scripts = [str(p) for p in ROOT.glob("*.sh")] + [str(ROOT / "stella-cli")]
-        res = subprocess.run(
-            [shellcheck, *scripts], capture_output=True, text=True,
-        )
-        assert res.returncode == 0, res.stdout + res.stderr
+    if shellcheck is None:
+        pytest.skip("shellcheck not installed")
+    scripts = [str(p) for p in ROOT.glob("*.sh")] + [str(ROOT / "stella-cli")]
+    res = subprocess.run(
+        [shellcheck, *scripts], capture_output=True, text=True,
+    )
+    assert res.returncode == 0, res.stdout + res.stderr
 
 
 # -- R121: click-only doctor ----------------------------------------
@@ -1869,6 +1884,19 @@ def test_pytest_ini_has_timeout_and_gui_marker():
     assert "gui:" in markers
     gui_src = (ROOT / "tests" / "test_gui.py").read_text()
     assert "pytestmark = pytest.mark.gui" in gui_src
+    # v0.42.0 (S36): every file that defines a window fixture
+    # (and so opens a MainWindow) carries the module marker, so
+    # -m gui selects all window tests and -m "not gui" selects
+    # none of them. This file is the guard, not a window file,
+    # so it is excluded by name.
+    for path in sorted((ROOT / "tests").glob("test_*.py")):
+        if path.name == "test_installer.py":
+            continue
+        src = path.read_text()
+        if "def window(" in src or "MainWindow(" in src:
+            assert "pytestmark = pytest.mark.gui" in src, (
+                f"{path.name} opens a window but has no gui marker"
+            )
 
 
 def test_pytest_timeout_is_wired_into_both_install_paths():

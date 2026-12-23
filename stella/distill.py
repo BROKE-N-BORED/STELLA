@@ -137,6 +137,28 @@ def _chain_has_timeout(exc: BaseException) -> bool:
     return False
 
 
+def _strip_think_block(reply: str) -> str:
+    """A teacher's final answer, without its thinking (v0.42.0,
+    S24): a leading <think>...</think> block is the teacher's
+    scratch work, not its answer, so it is stripped before the
+    reply is saved as a training completion. A reply that is
+    only a think block comes back empty, so the caller counts
+    it with the empty answers. The final answer text after the
+    block is returned untouched apart from the blank lines
+    that separated it from the block, and any reply with no
+    leading think block is returned exactly as it came. An
+    unclosed leading think block is all scratch work too:
+    nothing after it was ever presented as the answer."""
+    text = reply or ""
+    stripped = text.lstrip()
+    if not stripped.lower().startswith("<think>"):
+        return text
+    end = stripped.lower().find("</think>")
+    if end == -1:
+        return ""
+    return stripped[end + len("</think>"):].lstrip()
+
+
 def _ask_teacher(_generate, tag: str, prompt: str) -> tuple[str, bool]:
     """One teacher answer: (text, truncated). The generate seam
     returns either plain text (the old shape, no truncation info)
@@ -307,6 +329,11 @@ def distill_dataset(
                     ),
                 })
                 continue
+            # v0.42.0 (S24): the teacher's thinking is not its
+            # answer - strip a leading think block before the
+            # reply is saved, and count a think-only reply with
+            # the empty answers.
+            reply = _strip_think_block(reply)
             if not reply.strip():
                 skipped_empty += 1
                 continue

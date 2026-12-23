@@ -10,6 +10,7 @@ GUI/chat half (R93–R102): un-pickable jobs, Quit + Ctrl+Q,
 Shortcuts registry, recorded cap-hit/cancelled replies, "just do
 it" anywhere, custom base URL, cloud model buttons.
 """
+
 import io
 import json
 import os
@@ -22,6 +23,10 @@ from types import SimpleNamespace
 import pytest
 
 from stella.model import STELLA_VERSION, StellaError, Store
+
+# v0.42.0 (S36): this file opens a MainWindow - the gui
+# marker applies at module level, like test_gui.py.
+pytestmark = pytest.mark.gui
 
 ROOT = Path(__file__).resolve().parent.parent
 

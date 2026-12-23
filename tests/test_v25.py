@@ -8,12 +8,17 @@ modules; this file carries the version pins and the slice-level
 checks.
 """
 
+
 import os
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+
+# v0.42.0 (S36): this file opens a MainWindow - the gui
+# marker applies at module level, like test_gui.py.
+pytestmark = pytest.mark.gui
 
 ROOT = Path(__file__).resolve().parent.parent
 

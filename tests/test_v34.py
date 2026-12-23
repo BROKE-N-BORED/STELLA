@@ -11,6 +11,7 @@ name already in Ollama is replaced only after the user says so
 command stays in the log as a detail line for power users; it is
 never the required path.
 """
+
 import io
 import json
 import os
@@ -25,6 +26,10 @@ import stella.gguf as gguf_mod
 import stella.ollama as ollama_mod
 from stella.model import STELLA_VERSION, StellaError
 from stella.ollama import name_taken
+
+# v0.42.0 (S36): this file opens a MainWindow - the gui
+# marker applies at module level, like test_gui.py.
+pytestmark = pytest.mark.gui
 
 ROOT = Path(__file__).resolve().parent.parent
 

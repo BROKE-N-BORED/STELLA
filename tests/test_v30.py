@@ -9,6 +9,7 @@ same bridge in text form with a confirm round-trip. The words
 mismatch guard also warns before a download when the stored repo
 is valid but not the bridge's for the profile's model tag.
 """
+
 import os
 import subprocess
 import sys
@@ -34,6 +35,10 @@ from stella.chat_agent import TOOL_HELP, ChatAgent, build_system_prompt
 from stella.gui import BridgePickDialog
 from stella.howto import topic_text, topic_titles
 from stella.model import STELLA_VERSION, Store
+
+# v0.42.0 (S36): this file opens a MainWindow - the gui
+# marker applies at module level, like test_gui.py.
+pytestmark = pytest.mark.gui
 
 ROOT = Path(__file__).resolve().parent.parent
 

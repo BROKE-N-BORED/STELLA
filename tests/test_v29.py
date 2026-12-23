@@ -4,6 +4,7 @@ file, cloud token counts, setting-flag help, probe --json errors,
 the stella-cli comment, MetaMorphAi wording, small CLI fixes, the
 five new CLI commands, and the training-settings disclosure.
 """
+
 import json
 import logging
 import os
@@ -16,6 +17,10 @@ from types import SimpleNamespace
 import pytest
 
 from stella.model import STELLA_VERSION, StellaError, Store
+
+# v0.42.0 (S36): this file opens a MainWindow - the gui
+# marker applies at module level, like test_gui.py.
+pytestmark = pytest.mark.gui
 
 ROOT = Path(__file__).resolve().parent.parent
 

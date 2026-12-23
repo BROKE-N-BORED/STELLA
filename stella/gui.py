@@ -8779,17 +8779,31 @@ class MainWindow(QMainWindow):
         def job(ctx):
             exported = []
             failed = []
+            skipped_notes = []
             for index, slug in enumerate(slugs):
                 ctx.progress(index, len(slugs))
                 if ctx.is_cancelled():
                     raise StellaError("Cancelled.")
                 try:
-                    export_mod.export_profile(
+                    out = export_mod.export_profile(
                         self.store, slug, dest,
                         include_projects=include, force=force,
                         should_stop=ctx.is_cancelled,
                     )
                     exported.append(slug)
+                    # v0.42.0 (S26): name any damaged project
+                    # this profile's export had to skip.
+                    for s in (
+                        getattr(
+                            out, "skipped_damaged_projects", []
+                        ) or []
+                    ):
+                        skipped_notes.append(
+                            f"{slug}: project {s['name']} was "
+                            f"skipped because its record is "
+                            f"damaged ({s['error']}); the rest "
+                            f"of the profile exported"
+                        )
                 except StellaError as exc:
                     failed.append(f"{slug}: {exc}")
             if failed:
@@ -8797,9 +8811,12 @@ class MainWindow(QMainWindow):
                     "Some profiles did not export:\n"
                     + "\n".join(failed)
                 )
-            return (
+            message = (
                 f"Exported {len(exported)} profiles to {dest}."
             )
+            if skipped_notes:
+                message += "\n" + "\n".join(skipped_notes)
+            return message
 
         def on_finished(ok, message):
             self.refresh_tree()
@@ -9074,10 +9091,24 @@ class MainWindow(QMainWindow):
             )
             # T178: the success message carries the real package
             # size, not just the path.
-            return (
+            message = (
                 f"Exported to {out} "
                 f"({export_mod.format_size(export_mod.package_size(out))})."
             )
+            # v0.42.0 (S26): a profile export that skipped a
+            # damaged project names it in the finish message,
+            # the way clone names its skips (R40).
+            skipped = (
+                getattr(out, "skipped_damaged_projects", []) or []
+            )
+            if skipped:
+                names = ", ".join(s["name"] for s in skipped)
+                message += (
+                    f"\nWarning: {len(skipped)} project(s) could "
+                    f"not be exported because their records are "
+                    f"damaged ({names}). The package holds the rest."
+                )
+            return message
 
         def on_finished(ok, message):
             self.refresh_tree()

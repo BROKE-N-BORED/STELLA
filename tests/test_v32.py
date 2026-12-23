@@ -9,6 +9,7 @@ per-template result file (save_run_file shape), and the OST GUI
 report (bench-results shape).
 """
 
+
 import json
 import os
 import subprocess
@@ -18,6 +19,10 @@ from pathlib import Path
 import pytest
 
 from stella.model import STELLA_VERSION, Store
+
+# v0.42.0 (S36): this file opens a MainWindow - the gui
+# marker applies at module level, like test_gui.py.
+pytestmark = pytest.mark.gui
 
 ROOT = Path(__file__).resolve().parent.parent
 

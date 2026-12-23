@@ -257,9 +257,9 @@ def cmd_profiles(args) -> int:
         return 0
     if not profiles:
         print("No profiles yet. Create one in the Stella window,")
-        # The working form before install is bash stella-cli (T51):
-        # `stella` only exists after install.
-        print("or: bash stella-cli create-profile <name> --tag <ollama-tag> --role <role>")
+        # v0.42.0 (S30): spelled the way the rest of the program
+        # spells it - "stella create-profile ...".
+        print("or: stella create-profile <name> --tag <ollama-tag> --role <role>")
         return 0
     for p in profiles:
         # A damaged manifest (T3) is a row with its error, not a
@@ -285,8 +285,13 @@ def cmd_profiles(args) -> int:
                 file=sys.stderr,
             )
         role = p.get("role") or "-"
-        tag = p.get("ollama_tag") or p.get("base_ref") or "-"
-        print(f"{name}\trole: {role}\tbase: {tag}")
+        # v0.42.0 (S27): both fields, labelled honestly - the
+        # tag used to print under the word base, so the list
+        # and show-profile disagreed about which model is the
+        # training base. A dash names whichever is unset.
+        tag = p.get("ollama_tag") or "-"
+        base = p.get("base_ref") or "-"
+        print(f"{name}\trole: {role}\ttag: {tag}\tbase: {base}")
     return 0
 
 
@@ -408,16 +413,18 @@ def cmd_export(args) -> int:
             "size_bytes": export_mod.package_size(out),
         })
         return 0
+    # v0.42.0 (S29): held until the export returns (see
+    # cmd_export_profile).
     estimate = export_mod.estimate_export_size(
         store, args.profile, args.project, bundle_dataset=bundle,
     )
-    print(f"Package size: about {export_mod.format_size(estimate)}.")
     out = export_mod.export_project(
         store, args.profile, args.project, args.dir,
         bundle_dataset=bundle,
         force=getattr(args, "force", False),
         as_zip=getattr(args, "zip", False),
     )
+    print(f"Package size: about {export_mod.format_size(estimate)}.")
     print(f"Exported to {out}")
     print(
         f"Package size: {export_mod.format_size(export_mod.package_size(out))}."
@@ -446,22 +453,41 @@ def cmd_export_profile(args) -> int:
             "kind": "profile",
             "exported": str(out),
             "size_bytes": export_mod.package_size(out),
+            # v0.42.0 (S26): skipped damaged projects are named
+            # in the structured form too.
+            "skipped_damaged_projects": (
+                getattr(out, "skipped_damaged_projects", []) or []
+            ),
         })
         return 0
+    # v0.42.0 (S29): the estimate line is held until the export
+    # returns, so a refusal never follows a size line for a
+    # package that does not exist. The success path prints the
+    # same lines as before, in the same order.
     estimate = export_mod.estimate_profile_export_size(
         store, args.profile, include_projects=include,
     )
-    print(f"Package size: about {export_mod.format_size(estimate)}.")
     out = export_mod.export_profile(
         store, args.profile, args.dir,
         include_projects=include,
         force=getattr(args, "force", False),
         as_zip=getattr(args, "zip", False),
     )
+    print(f"Package size: about {export_mod.format_size(estimate)}.")
     print(f"Exported to {out}")
     print(
         f"Package size: {export_mod.format_size(export_mod.package_size(out))}."
     )
+    # v0.42.0 (S26): a skipped damaged project is named, the
+    # way clone names it (R40).
+    skipped = getattr(out, "skipped_damaged_projects", []) or []
+    if skipped:
+        names = ", ".join(s["name"] for s in skipped)
+        print(
+            f"Warning: {len(skipped)} project(s) could not be "
+            f"exported because their records are damaged "
+            f"({names}). The package holds the rest."
+        )
     return 0
 
 
@@ -486,15 +512,17 @@ def cmd_export_recipe(args) -> int:
             "size_bytes": export_mod.package_size(out),
         })
         return 0
+    # v0.42.0 (S29): held until the export returns (see
+    # cmd_export_profile).
     estimate = export_mod.estimate_recipe_export_size(
         store, args.profile, args.project,
     )
-    print(f"Package size: about {export_mod.format_size(estimate)}.")
     out = export_mod.export_recipe(
         store, args.profile, args.project, args.dir,
         force=getattr(args, "force", False),
         as_zip=getattr(args, "zip", False),
     )
+    print(f"Package size: about {export_mod.format_size(estimate)}.")
     print(f"Exported recipe to {out}")
     print(
         f"Package size: {export_mod.format_size(export_mod.package_size(out))}."
@@ -523,15 +551,17 @@ def cmd_export_adapter(args) -> int:
             "size_bytes": export_mod.package_size(out),
         })
         return 0
+    # v0.42.0 (S29): held until the export returns (see
+    # cmd_export_profile).
     estimate = export_mod.estimate_adapter_export_size(
         store, args.profile, args.project,
     )
-    print(f"Package size: about {export_mod.format_size(estimate)}.")
     out = export_mod.export_adapter(
         store, args.profile, args.project, args.dir,
         force=getattr(args, "force", False),
         as_zip=getattr(args, "zip", False),
     )
+    print(f"Package size: about {export_mod.format_size(estimate)}.")
     print(f"Exported adapter to {out}")
     print(
         f"Package size: {export_mod.format_size(export_mod.package_size(out))}."
@@ -901,6 +931,7 @@ def cmd_delete_profile(args) -> int:
                 "This cannot be undone."
             ):
                 print(f"Kept profile {args.name!r}.", file=sys.stderr)
+                _print_kept_json(args, name=args.name)
                 # v0.39.0 (N78): a deliberate No is a clean stop,
                 # exit 0, like the Ollama replace question.
                 return 0
@@ -1058,6 +1089,9 @@ def cmd_delete_project(args) -> int:
             ):
                 print(
                     f"Kept project {args.name!r}.", file=sys.stderr
+                )
+                _print_kept_json(
+                    args, profile=args.profile, name=args.name
                 )
                 # v0.39.0 (N78): a deliberate No exits 0.
                 return 0
@@ -1309,6 +1343,19 @@ def cmd_show_project(args) -> int:
     return 0
 
 
+def _print_kept_json(args, **extra) -> None:
+    """The No-path receipt in --json mode (v0.42.0, S28): a
+    confirming command whose user answered No prints one kept
+    document on stdout, like the success and error paths print
+    theirs, so a script parsing stdout never reads empty output
+    as a successful delete. Plain mode prints nothing here -
+    the prompt and the kept wording stay on stderr either way."""
+    if _as_json(args):
+        doc = {"ok": True, "action": "kept", "deleted": False}
+        doc.update(extra)
+        _print_json(doc)
+
+
 def _confirm_destructive(question: str) -> bool:
     """A destructive confirmation on stdin (R90/R77): [y/N],
     default No. A non-interactive stdin (piped, closed, CI)
@@ -1369,6 +1416,10 @@ def cmd_delete_checkpoint(args) -> int:
         ):
             print(
                 f"Kept checkpoint step-{args.step}.", file=sys.stderr
+            )
+            _print_kept_json(
+                args, profile=args.profile, name=args.name,
+                step=args.step,
             )
             # v0.39.0 (N78): a deliberate No exits 0.
             return 0
@@ -1431,6 +1482,9 @@ def cmd_prune_checkpoints(args) -> int:
             "This cannot be undone."
         ):
             print("Kept every checkpoint.", file=sys.stderr)
+            _print_kept_json(
+                args, profile=args.profile, name=args.name
+            )
             # v0.39.0 (N78): a deliberate No exits 0.
             return 0
     result = prune_checkpoints(store, args.profile, args.name, keep=keep)
@@ -1841,6 +1895,7 @@ def cmd_export_gguf(args) -> int:
                     f"Left the Ollama model {result['ollama_name']} "
                     "as it was."
                 )
+                _print_kept_json(args, name=result["ollama_name"])
                 return 0
         output = create_in_ollama(
             result["ollama_name"], result["modelfile"],
@@ -2263,6 +2318,10 @@ def cmd_sleep_delete(args) -> int:
             print(
                 f"Kept sleep cycle {args.cycle}.", file=sys.stderr
             )
+            _print_kept_json(
+                args, profile=args.profile, project=args.project,
+                cycle=args.cycle,
+            )
             # v0.39.0 (N78): a deliberate No exits 0.
             return 0
     result = delete_sleep_cycle(
@@ -2305,6 +2364,9 @@ def cmd_sleep_prune(args) -> int:
             f"{args.keep}? This cannot be undone."
         ):
             print("Kept every sleep cycle.", file=sys.stderr)
+            _print_kept_json(
+                args, profile=args.profile, project=args.project
+            )
             # v0.39.0 (N78): a deliberate No exits 0.
             return 0
     result = prune_sleep_cycles(

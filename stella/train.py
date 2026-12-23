@@ -2450,8 +2450,15 @@ def evaluate_loss(
     if not examples:
         return None
     was_training = model.training
+    # v0.42.0 (S34): slice to the cap BEFORE tokenizing - the
+    # scoring loop below only ever reads the first `limit` rows,
+    # so tokenizing the rest spent time and RAM every epoch on
+    # work whose result was never used. The loss and the
+    # partial-coverage note (val_loss_note, which reads the full
+    # row count at its own call sites) are unchanged.
     tokenized = [
-        tokenize_example(tokenizer, ex, max_seq_len) for ex in examples
+        tokenize_example(tokenizer, ex, max_seq_len)
+        for ex in examples[:limit]
     ]
     use_bf16 = next(model.parameters()).dtype == torch.bfloat16
     model.eval()

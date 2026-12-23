@@ -10,10 +10,11 @@ set -euo pipefail
 # T186: --help answers with usage and exits 0, without installing
 # anything. Checked before DIR resolution, so nothing happens at all.
 if [ "${1:-}" = "--help" ]; then
-  echo "Usage: bash install.sh [--help]"
+  echo "Usage: double-click Install Stella in this folder, or run: bash install.sh [--help]"
   echo "Installs Stella: a private .venv with PySide6, the app-menu"
   echo "launcher, and the 'stella' command. No training packages -"
-  echo "run bash install-training.sh for those."
+  echo "double-click Install Stella Training for those, or run"
+  echo "bash install-training.sh from a terminal."
   exit 0
 fi
 

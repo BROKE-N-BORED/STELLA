@@ -16,6 +16,7 @@ retry message names the double-click icon first, the training
 install announces its slow step and checks the network first,
 and the README and the guide describe the product as it is.
 """
+
 import io
 import json
 import os
@@ -33,6 +34,10 @@ import stella.providers as providers_mod
 import stella.provision as prov_mod
 from stella.model import STELLA_VERSION, Store
 from stella.providers import ProviderError
+
+# v0.42.0 (S36): this file opens a MainWindow - the gui
+# marker applies at module level, like test_gui.py.
+pytestmark = pytest.mark.gui
 
 ROOT = Path(__file__).resolve().parent.parent
 

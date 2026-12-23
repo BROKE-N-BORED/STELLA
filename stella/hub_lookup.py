@@ -171,6 +171,11 @@ def _name_tokens(text: str) -> list[str]:
     )
 
 
+# v0.42.0 (S23): variant words that make a repo a different
+# kind of model when the tag does not carry them too.
+_REPO_ONLY_VARIANT_WORDS = ("vision", "vl")
+
+
 def _repo_matches_model(repo: str, tag: str) -> bool:
     """True when a Hub repo really is the model the tag names
     (v0.35.0, N2). The Hub's fuzzy search returns near misses -
@@ -188,7 +193,13 @@ def _repo_matches_model(repo: str, tag: str) -> bool:
     - a variant word in the tag's name (uncensored,
       abliterated) is in the repo name too, unless the repo is
       plainly the base model (its name says 'base'), which is
-      what a tuned tag is trained from.
+      what a tuned tag is trained from;
+    - a repo name carrying a variant word the tag does not
+      carry (at minimum vision and vl) is not this model
+      (v0.42.0, S23), mirroring the size agreement rule above:
+      a vision build of a plain text model is a different kind
+      of model, and offering it wastes a multi-GB download
+      that ends at Stella's own vision refusal.
     """
     base = _base_name(tag)
     name = base.rsplit("/", 1)[-1]
@@ -220,6 +231,14 @@ def _repo_matches_model(repo: str, tag: str) -> bool:
     ]
     if variants and "base" not in repo_tokens:
         if not any(tok in repo_tokens for tok in variants):
+            return False
+    # v0.42.0 (S23): the mirror check - a variant word in the
+    # repo name that the tag never carries means a different
+    # kind of model (a vision or vl build of a plain text tag),
+    # so it is not offered, the same way a repo naming a size
+    # the tag never mentions is not offered.
+    for tok in repo_tokens:
+        if tok in _REPO_ONLY_VARIANT_WORDS and tok not in tag_tokens:
             return False
     return True
 

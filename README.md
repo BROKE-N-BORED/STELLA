@@ -343,6 +343,26 @@ job, export it as a usable package.
   network before the slow step; and the README and the How
   to Use Bridge topic are brought up to date (the full
   record for every version is in CHANGELOG.md).
+- v0.42.0 review fixes, P2 second half (2026-12-22):
+  the hub lookup no longer offers a vision variant for a
+  plain text tag; distill strips the teacher's think blocks
+  so the dataset holds answers, not scratch work; cloning
+  keeps the settings source; a profile export names any
+  damaged project it skipped, in the result, the package
+  README, and the caller message; the profiles list labels
+  tag and base honestly; a No at a confirming prompt prints
+  a kept document in --json mode; export commands print the
+  size line only after the export returns; doctor and
+  script texts name the double-click first; uninstall names
+  the Hugging Face and pip caches and their fates in every
+  mode; the training install finish message leads with the
+  window path; the probe gate fails closed on stale prompt
+  counts and prompt versions; validation loss slices to
+  its cap before tokenizing; the fixed-wait tests poll
+  instead of sleeping; the gui marker covers every window
+  test file; and the receipt, press-dip filter, and
+  debug-log entry have direct tests (the full record for
+  every version is in CHANGELOG.md).
 - v0.41.0 review fixes, P2 first half (2026-12-22):
   requant's overwrite check asks the same Ollama its create
   uses, and a check that cannot run stops the run; a distill

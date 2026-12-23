@@ -294,14 +294,18 @@ def run_checks(tree: Path, home: Path, fix: bool = True) -> list[Check]:
         else:
             checks.append(Check(
                 "launcher", BROKEN,
-                "no menu launcher; run stella doctor to write one"))
+                "no menu launcher; double-click Repair Stella "
+                "in the Stella folder to write one, or run "
+                "stella doctor from a terminal"))
     elif fix:
         checks.append(_fix_launcher(tree, home))
     else:
         checks.append(Check(
             "launcher", BROKEN,
             f"the menu launcher {launcher_stale}; "
-            "run stella doctor to re-link it"))
+            "double-click Repair Stella in the Stella folder "
+            "to re-link it, or run stella doctor from a "
+            "terminal"))
 
     # 4. symlink
     link = install_mod.symlink_path(home)
@@ -335,7 +339,9 @@ def run_checks(tree: Path, home: Path, fix: bool = True) -> list[Check]:
         checks.append(Check(
             "symlink", BROKEN,
             "the stella command does not point here; "
-            "run stella doctor to re-link it"))
+            "double-click Repair Stella in the Stella folder "
+            "to re-link it, or run stella doctor from a "
+            "terminal"))
 
     # 5. icon
     if install_mod.hicolor_icons_present(home):
@@ -361,7 +367,9 @@ def run_checks(tree: Path, home: Path, fix: bool = True) -> list[Check]:
     elif (tree / "assets" / "stella-48.png").is_file():
         checks.append(Check(
             "icon", BROKEN,
-            "the menu icons are missing; run stella doctor to fix them"))
+            "the menu icons are missing; double-click Repair "
+            "Stella in the Stella folder to fix them, or run "
+            "stella doctor from a terminal"))
     else:
         checks.append(Check(
             "icon", BROKEN,

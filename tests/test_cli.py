@@ -84,11 +84,13 @@ def test_every_flag_and_positional_has_help():
 
 
 def test_empty_home_hint_names_the_working_command(home):
-    # T51: before install, `stella` does not exist — the hint uses
-    # the form that works.
+    # T51, updated by v0.42.0 (S30): the hint spells the
+    # program the way the rest of the program spells it -
+    # "stella create-profile ..." - not "bash stella-cli".
     res = run_cli(home, "profiles")
     assert res.returncode == 0
-    assert "bash stella-cli create-profile" in res.stdout
+    assert "stella create-profile" in res.stdout
+    assert "bash stella-cli create-profile" not in res.stdout
 
 
 def test_docstring_lists_all_commands():
@@ -637,7 +639,18 @@ def test_cli_train_ctrl_c_pauses(tmp_path):
     )
     try:
         # The fake run lasts ~10 s; interrupt mid-run.
-        time.sleep(2)
+        # v0.42.0 (S35): poll for the driver's started marker
+        # (bounded) instead of a fixed 2 s sleep.
+        marker = home / "train-started"
+        deadline = time.monotonic() + 30
+        while not marker.exists():
+            assert time.monotonic() < deadline, (
+                "the fake run never started"
+            )
+            assert proc.poll() is None, (
+                "the fake run ended before Ctrl+C"
+            )
+            time.sleep(0.05)
         assert proc.poll() is None, "the fake run ended before Ctrl+C"
         proc.send_signal(signal.SIGINT)
         out, err = proc.communicate(timeout=30)
@@ -2021,11 +2034,28 @@ def test_cli_train_second_ctrl_c_exits_at_once(tmp_path):
         stderr=subprocess.PIPE, text=True,
     )
     try:
-        time.sleep(2)
+        # v0.42.0 (S35): poll for the started marker (bounded)
+        # instead of a fixed 2 s sleep, and poll the still-
+        # running state after the first Ctrl+C instead of a
+        # fixed 1 s sleep.
+        marker = home / "train-started"
+        deadline = time.monotonic() + 30
+        while not marker.exists():
+            assert time.monotonic() < deadline, (
+                "the fake run never started"
+            )
+            assert proc.poll() is None, (
+                "the fake run ended before Ctrl+C"
+            )
+            time.sleep(0.05)
         assert proc.poll() is None, "the fake run ended before Ctrl+C"
         proc.send_signal(signal.SIGINT)
-        time.sleep(1)
-        assert proc.poll() is None, "the first Ctrl+C ended a stubborn run"
+        settle_deadline = time.monotonic() + 5
+        while time.monotonic() < settle_deadline:
+            assert proc.poll() is None, (
+                "the first Ctrl+C ended a stubborn run"
+            )
+            time.sleep(0.05)
         proc.send_signal(signal.SIGINT)
         _out, err = proc.communicate(timeout=30)
     finally:

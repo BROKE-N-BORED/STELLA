@@ -13,6 +13,7 @@ exit and counts failures structurally, the chat dedupe spans
 the whole turn, the distill retry announcement reaches both
 screens, and the bridge command falls back to the live lookup.
 """
+
 import io
 import json
 import urllib.error
@@ -36,6 +37,10 @@ from stella.provision import estimate_repo_size
 from stella.train import estimate_run, format_estimate
 from test_distill import TEACHER, fake_teacher, make_prompts
 from test_train import _estimable_project
+
+# v0.42.0 (S36): this file opens a MainWindow - the gui
+# marker applies at module level, like test_gui.py.
+pytestmark = pytest.mark.gui
 
 
 # -- shared fixtures ---------------------------------------------------
@@ -874,4 +879,7 @@ def test_s22_bridge_report_lookup_endings(monkeypatch):
 
 
 def test_version_is_current():
-    assert STELLA_VERSION == "0.41.0"
+    # The current-version pin: updated at each version bump
+    # (v0.42.0 here), with the central derived pin in
+    # test_v40.py covering every version surface.
+    assert STELLA_VERSION == "0.42.0"

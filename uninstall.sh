@@ -29,7 +29,7 @@ for arg in "$@"; do
     --yes) YES=1 ;;
     --remove-data) REMOVE_DATA=1 ;;
     --help|-h)
-      echo "usage: bash uninstall.sh [--yes] [--remove-data]"
+      echo "usage: double-click Uninstall Stella in this folder, or run: bash uninstall.sh [--yes] [--remove-data]"
       echo "  --yes          remove Stella, keep your data in ~/.stella"
       echo "  --remove-data  remove Stella and your data in ~/.stella"
       exit 0
@@ -158,13 +158,19 @@ rm -f "$DIR/.stella-install-receipt"
 # Pip cache (R116): the training install downloads about 2 GB of
 # wheels, and pip keeps them in ~/.cache/pip after the venv is
 # gone. The cache is shared with anything else using pip, so this
-# is an OFFER, never a silent delete — and a non-interactive run
+# is an OFFER, never a silent delete - and a non-interactive run
 # keeps it (default No, like the data prompt above; --yes asks
 # nothing at all). The venv is already gone by here, so the
 # removal is a plain rm of the cache dir, not `pip cache purge`.
 # STELLA_UNINSTALL_PIP_CACHE_MIN_KB overrides the "worth asking
 # about" threshold (tests use it); the default is 100 MB.
-if [ "$YES" -eq 0 ] && [ -d "$HOME/.cache/pip" ]; then
+# v0.42.0 (S31): the pip cache is tracked like the wheel cache
+# below (kept, removed, or none), so the closing lines name it
+# and its size when kept, in every mode including --yes - a
+# --yes uninstall used to keep it with no word at all.
+PIP_CACHE_STATE="none"
+PIP_CACHE_SIZE=""
+if [ -d "$HOME/.cache/pip" ]; then
   PIP_CACHE_MIN_KB="${STELLA_UNINSTALL_PIP_CACHE_MIN_KB:-102400}"
   case "$PIP_CACHE_MIN_KB" in
     ''|*[!0-9]*) PIP_CACHE_MIN_KB="102400" ;;
@@ -173,18 +179,20 @@ if [ "$YES" -eq 0 ] && [ -d "$HOME/.cache/pip" ]; then
   case "$PIP_CACHE_KB" in
     ''|*[!0-9]*) PIP_CACHE_KB="0" ;;
   esac
-  if [ "$PIP_CACHE_KB" -ge "$PIP_CACHE_MIN_KB" ]; then
-    if [ "$PIP_CACHE_KB" -ge 1048576 ]; then
-      PIP_CACHE_SIZE="about $((PIP_CACHE_KB / 1048576)) GB"
-    else
-      PIP_CACHE_SIZE="about $((PIP_CACHE_KB / 1024)) MB"
-    fi
+  if [ "$PIP_CACHE_KB" -ge 1048576 ]; then
+    PIP_CACHE_SIZE="about $((PIP_CACHE_KB / 1048576)) GB"
+  else
+    PIP_CACHE_SIZE="about $((PIP_CACHE_KB / 1024)) MB"
+  fi
+  PIP_CACHE_STATE="kept"
+  if [ "$YES" -eq 0 ] && [ "$PIP_CACHE_KB" -ge "$PIP_CACHE_MIN_KB" ]; then
     printf "Stella's downloads left %s in the pip cache. Remove it? [y/N] " "$PIP_CACHE_SIZE"
     read -r pip_answer || pip_answer=""
     case "$pip_answer" in
       y|Y|yes|YES)
         rm -rf "$HOME/.cache/pip"
         echo "Removed the pip cache."
+        PIP_CACHE_STATE="removed"
         ;;
     esac
   fi
@@ -228,6 +236,45 @@ if [ -d "$HOME/.cache/stella/wheels" ]; then
   fi
 fi
 
+# Hugging Face hub cache (v0.42.0, S31): the training weights
+# Stella downloads live in ~/.cache/huggingface/hub (about
+# 3.5 GB for the usual base). The wheel cache's treatment,
+# exactly: measure it, offer removal with default No above a
+# size threshold, and name it in the closing lines either way.
+# The cache is shared with other tools, so it is never deleted
+# silently - --yes asks nothing and keeps it, named below.
+# STELLA_UNINSTALL_HF_CACHE_MIN_KB overrides the threshold
+# (tests use it); the default is 100 MB.
+HF_CACHE_STATE="none"
+HF_CACHE_SIZE=""
+if [ -d "$HOME/.cache/huggingface/hub" ]; then
+  HF_CACHE_MIN_KB="${STELLA_UNINSTALL_HF_CACHE_MIN_KB:-102400}"
+  case "$HF_CACHE_MIN_KB" in
+    ''|*[!0-9]*) HF_CACHE_MIN_KB="102400" ;;
+  esac
+  HF_CACHE_KB="$(du -sk "$HOME/.cache/huggingface/hub" 2>/dev/null | cut -f1)"
+  case "$HF_CACHE_KB" in
+    ''|*[!0-9]*) HF_CACHE_KB="0" ;;
+  esac
+  if [ "$HF_CACHE_KB" -ge 1048576 ]; then
+    HF_CACHE_SIZE="about $((HF_CACHE_KB / 1048576)) GB"
+  else
+    HF_CACHE_SIZE="about $((HF_CACHE_KB / 1024)) MB"
+  fi
+  HF_CACHE_STATE="kept"
+  if [ "$YES" -eq 0 ] && [ "$HF_CACHE_KB" -ge "$HF_CACHE_MIN_KB" ]; then
+    printf "Stella's training weights left %s in the Hugging Face cache. Remove it? [y/N] " "$HF_CACHE_SIZE"
+    read -r hf_answer || hf_answer=""
+    case "$hf_answer" in
+      y|Y|yes|YES)
+        rm -rf "$HOME/.cache/huggingface/hub"
+        echo "Removed the Hugging Face cache."
+        HF_CACHE_STATE="removed"
+        ;;
+    esac
+  fi
+fi
+
 if [ "$REMOVE_DATA" -eq 1 ]; then
   rm -rf "$HOME/.stella"
   echo "Removed Stella and your Stella data in $HOME/.stella."
@@ -238,11 +285,26 @@ fi
 # never claim removal is finished while 2 GB of it remains.
 if [ "$WHEEL_CACHE_STATE" = "removed" ]; then
   echo "The training wheel cache in $HOME/.cache/stella/wheels was removed too."
-  echo "Delete the folder $DIR to finish removing it."
 elif [ "$WHEEL_CACHE_STATE" = "kept" ]; then
   echo "The training wheel cache in $HOME/.cache/stella/wheels ($WHEEL_CACHE_SIZE) is still on this PC. Delete that folder too if you want it gone."
-  echo "Delete the folder $DIR to finish removing Stella itself."
 else
   echo "There was no training wheel cache to remove."
-  echo "Delete the folder $DIR to finish removing it."
 fi
+# v0.42.0 (S31): the pip cache and the Hugging Face cache are
+# named the same way, in every mode including --yes, so the
+# closing lines never read as if nothing else is left.
+if [ "$PIP_CACHE_STATE" = "removed" ]; then
+  echo "The pip cache in $HOME/.cache/pip was removed too."
+elif [ "$PIP_CACHE_STATE" = "kept" ]; then
+  echo "The pip cache in $HOME/.cache/pip ($PIP_CACHE_SIZE) is still on this PC. Delete that folder too if you want it gone."
+else
+  echo "There was no pip cache to remove."
+fi
+if [ "$HF_CACHE_STATE" = "removed" ]; then
+  echo "The Hugging Face cache in $HOME/.cache/huggingface/hub was removed too."
+elif [ "$HF_CACHE_STATE" = "kept" ]; then
+  echo "The Hugging Face cache in $HOME/.cache/huggingface/hub ($HF_CACHE_SIZE) is still on this PC. Delete that folder too if you want it gone."
+else
+  echo "There was no Hugging Face cache to remove."
+fi
+echo "Delete the folder $DIR to finish removing it."

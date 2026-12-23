@@ -15,6 +15,7 @@ before training and remembers a keep, the strengths table follows
 Stella's own measurements, and the Hub lookup tells a failed
 search from an empty one and only offers real training weights.
 """
+
 import json
 import os
 import subprocess
@@ -36,6 +37,10 @@ import stella.train as train_mod
 from stella.model import STELLA_VERSION, StellaError, Store
 from stella.probe import is_refusal
 from stella.strengths import strengths_for_tag
+
+# v0.42.0 (S36): this file opens a MainWindow - the gui
+# marker applies at module level, like test_gui.py.
+pytestmark = pytest.mark.gui
 
 ROOT = Path(__file__).resolve().parent.parent
 

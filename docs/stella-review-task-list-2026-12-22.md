@@ -1,6 +1,6 @@
 # STELLA review task list, 2026-12-22 (review 3, build v0.39.0)
 
-Status: 22 of 72 tasks are DONE (S1-S22, in v0.40.0-v0.41.0); 50 tasks are OPEN.
+Status: 37 of 72 tasks are DONE (S1-S37, in v0.40.0-v0.42.0); 35 tasks are OPEN.
 Source: 83 findings from the nine area audits of 2026-12-22, folded into
 72 tasks (11 findings folded into a sibling task that fixes the same
 defect). Every task states how it preserves Stella's purpose and
@@ -188,6 +188,7 @@ Purpose: bridge keeps its purpose and gains the reach the rest of Stella already
 
 ## S23 (P2): The live hub lookup can offer a vision variant for a plain text tag
 Covers: GX-F7.
+Status: DONE in v0.42.0.
 Problem: a live lookup for granite4.1:3b offered EMD123/granite-4.1-3b-vision as a candidate. hub_lookup.py:217-222 checks variant words in the tag only; extra variant words in the repo name (vision, vl) are never checked, and the file-list check passes a vision repo.
 Fix: in the repo-matching rule, treat a repo name carrying a variant word the tag does not carry (at minimum vision and vl) as not this model, mirroring the existing size agreement rule.
 Done when: the granite4.1:3b lookup no longer offers the vision build, and text matches it found before are still found.
@@ -195,6 +196,7 @@ Purpose: the lookup keeps finding repos for unknown tags; it stops offering a di
 
 ## S24 (P2): Distill saves the teacher's thinking traces as training answers
 Covers: GX-F8.
+Status: DONE in v0.42.0.
 Problem: distill saves the generate reply verbatim (stella/distill.py, row building). A real run against a Qwen3 teacher saved "<think>... a long reasoning trace ...</think>\n\n4" as the completion for "What is 2+2? Answer with just the number." The student learns the teacher's scratch work, not its answers.
 Fix: strip a leading think block from each teacher reply before saving, and count a reply that is only a think block as empty. Keep the final answer text untouched.
 Done when: the same distill run saves "4" as the completion, and a think-only reply is counted with the empty answers.
@@ -202,6 +204,7 @@ Purpose: distill keeps teaching a small model from a big one; the dataset holds 
 
 ## S25 (P2): Cloning a project silently turns auto settings into manual settings
 Covers: PP-F2.
+Status: DONE in v0.42.0.
 Problem: clone_project (stella/model.py:1514-1522) passes the settings but never settings_source, so the clone freezes the old PC-resolved values as hand-set ones. Probe: original recorded "auto", clone recorded "manual", nothing said. Import preserves the source (R88); clone is the odd one out.
 Fix: pass the source project's settings_source through in clone_project, the same one line the import path uses. Add a clone test pinning source preservation for auto and manual projects.
 Done when: a cloned auto project re-picks its settings at run start exactly like its original, and a manual clone stays manual.
@@ -209,6 +212,7 @@ Purpose: a clone is meant to be the same fine-tune under a new name; keeping the
 
 ## S26 (P2): Exporting a profile silently leaves a damaged project out of the package
 Covers: PP-F3.
+Status: DONE in v0.42.0.
 Problem: export_profile (stella/export.py:970-977) filters out damaged projects silently; the manifest and package README never mention the missing one, and no caller warns. Probe: a package for a profile holding one healthy and one damaged project contains only the healthy one, and the damaged project's name appears nowhere. Clone already names skipped damaged projects (R40); export is the odd one out.
 Fix: have export_profile report the skipped damaged projects the way clone does, name them in the package README, and surface the warning in the CLI and GUI. Keep the export succeeding for the healthy projects.
 Done when: the probe export names the skipped project in the result, the README and the caller's message, and still packages everything healthy.
@@ -216,6 +220,7 @@ Purpose: the package still carries everything it can carry; only the silence abo
 
 ## S27 (P2): The profiles list prints the Ollama tag under the word base
 Covers: CLI-F1.
+Status: DONE in v0.42.0.
 Problem: cmd profiles builds the line from the tag first (stella/cli.py:288-289) but always labels it base:. A profile with tag tagx:2b and base Org/Base-1B lists as "base: tagx:2b" while show-profile shows both correctly.
 Fix: print both fields, labelled honestly (tag: ... base: ...), with a dash for whichever is unset. Leave the --json document as it is; it already carries both fields under their right names.
 Done when: the list line and show-profile agree about which model is the training base.
@@ -223,6 +228,7 @@ Purpose: keeps the list command and adds the missing field; no capability is rem
 
 ## S28 (P2): Answering No at a destructive prompt prints no JSON document
 Covers: CLI-F2.
+Status: DONE in v0.42.0.
 Problem: in --json mode, the No path of confirming commands (delete-profile --purge, delete-checkpoint, and siblings) exits 0 with empty stdout, while the error path and the success path both print a JSON document. A script parsing stdout gets nothing exactly when a person said No, and could misread empty output as a successful delete.
 Fix: on the No path of every confirming command, when --json is on, print one document such as {"ok": true, "action": "kept", "deleted": false} on stdout. Keep the prompt and kept wording on stderr and exit 0.
 Done when: every confirming command's No path emits the kept document in --json mode, and plain mode is unchanged.
@@ -230,6 +236,7 @@ Purpose: the confirmation, the default No and the clean stop all stay; only the 
 
 ## S29 (P2): Export commands print a package size before a refusal
 Covers: CLI-F3.
+Status: DONE in v0.42.0.
 Problem: cmd_export_adapter and its siblings print the size estimate before calling the export, so refusals raised inside the export land after it: exporting onto an existing folder prints "Package size: about 1 KB." for a package that does not exist, and an untrained adapter export prints "about 0 bytes". The R53 fix moved only the missing-profile/project check ahead of the size line.
 Fix: hold the estimate line until the export call returns, or compute it only after the cheap refusal checks (target exists without --force, adapter present) have passed. The success path keeps both size lines exactly as now.
 Done when: the two probes above print no size line, and a successful export prints the same lines as today.
@@ -237,6 +244,7 @@ Purpose: same commands, same success output; only the ordering on failure change
 
 ## S30 (P2): Doctor check messages and script help texts hand the user a terminal instead of the double-click
 Covers: IN-F1, IN-F8, CLI-F8.
+Status: DONE in v0.42.0.
 Problem: four doctor check-only messages (stella/doctor.py:297, 304, 338, 364) say "run stella doctor" and never name Repair Stella, although double-clicking Repair Stella runs exactly the fixing form; the line is also circular for someone who just ran the doctor in check mode. The broken-venv line (doctor.py:262-265) names the double-click first but trails "or run bash install.sh from a terminal". The three script --help texts (install.sh, install-training.sh, uninstall.sh) give terminal-only directions. The empty-profiles CLI hint spells the program "bash stella-cli" while every other message says "stella ...". The v0.37.0 wording pass (N49/N52) did not cover these surfaces.
 Fix: name the double-click first in all of them, exactly as the retry messages already do, keep the terminal form second where it belongs, and spell the profiles hint "stella create-profile ..." like the rest of the program.
 Done when: every doctor check line and help text names its double-click route first, and no surface spells the program two ways.
@@ -244,6 +252,7 @@ Purpose: wording only; the doctor checks and repairs the same things and every c
 
 ## S31 (P2): Uninstall never mentions the Hugging Face weights cache, and the pip cache is silently kept under --yes
 Covers: IN-F2, IN-F5.
+Status: DONE in v0.42.0.
 Problem: training weights live in ~/.cache/huggingface/hub (about 3.5 GB for the LFM3 base), but uninstall.sh never mentions that cache at all, and its closing line "Delete the folder to finish removing it" reads as if nothing else is left. The wheel cache gets the full offer-and-report treatment (N15); the HF cache gets none. Separately, the pip cache offer runs only in interactive mode, so a --yes uninstall silently keeps it with no closing line in any mode.
 Fix: give the HF hub cache the wheel cache's treatment (measure it, offer removal with default No above a size threshold, name it in the closing lines either way; it is shared with other tools, so never a silent delete), and track the pip cache like the wheel cache (kept, removed, or none) with a closing line naming it and its size when kept, in every mode including --yes.
 Done when: an uninstall on a machine with both caches names all three caches and their fates, interactively and under --yes.
@@ -251,6 +260,7 @@ Purpose: uninstall removes or names the same downloads Stella itself made; share
 
 ## S32 (P2): The training install finish message recommends a command that may not exist yet
 Covers: IN-F3.
+Status: DONE in v0.42.0.
 Problem: install-training.sh:179-184 leads with "Next: pull the base weights, e.g. stella pull-weights ..." but Mint only adds ~/.local/bin to PATH at login (install.sh itself warns about this), so the terminal the double-click launcher opened will often answer "stella: command not found" to the exact command the success message recommends, making a good install look broken. No window path is named before it.
 Fix: lead with the window path ("Next: open Stella from the menu; the first training run downloads the base weights on its own"); if the terminal form stays, give the bash stella-cli form that works from the folder, or note the new-terminal condition the way install.sh does.
 Done when: the finish message's first next step is one that works on first contact.
@@ -258,6 +268,7 @@ Purpose: the same weights download and training happen; only the directions poin
 
 ## S33 (P2): The probe gate accepts any prompt count and any prompts version
 Covers: SP-F2.
+Status: DONE in v0.42.0.
 Problem: after the v0.38.0 fix, the gate checks only that the recorded total is an int and not 0 (stella/probe.py, probe_gate). Nothing compares it with the size of the current probe set for the profile's role, and prompts_version (recorded since T92, current version 3 at probe.py:57) is never read. Exercised: a 1-prompt result passed the gate, and a v2-era 12-prompt result passed for a seat whose current set is 24.
 Fix: fail closed when the recorded total does not match the prompt count of the set the profile's role would run now, or when prompts_version is older than the current version, in the same plain wording style as the existing incomplete-result message.
 Done when: the 1-prompt and v2-era probes refuse with "run the probe again" wording, and a current full-set result still passes.
@@ -265,6 +276,7 @@ Purpose: the gate keeps its full strength with the current prompt battery; only 
 
 ## S34 (P2): Validation loss tokenizes the whole validation set and only then applies its cap
 Covers: TE-F5.
+Status: DONE in v0.42.0.
 Problem: evaluate_loss (stella/train.py:2223) tokenizes every validation example (lines 2244-2246) and only the scoring loop limits itself to the first 50. On a large dataset, every epoch-end validation tokenizes what can be thousands of held-out rows and throws away all but 50: time and RAM spent every epoch on work whose result is never used, on the machine least able to spare either.
 Fix: slice the examples to the limit before tokenizing (examples[:limit]); the scoring already reads the first rows in order and the partial-coverage note already names that.
 Done when: validation tokenizes at most the capped number of rows and reports the identical loss and note.
@@ -272,6 +284,7 @@ Purpose: the validation loss, its cap and its disclosure stay identical; only th
 
 ## S35 (P2): Fixed-time waits after cancel are the test suite's main fragility
 Covers: TS-F3.
+Status: DONE in v0.42.0.
 Problem: five GUI tests click cancel, wait one fixed QTest.qWait(500), and assert the finished state (test_gui.py:3409, 3437, 3488, 3518, 3543), although the same file has bounded polling helpers (_wait_for_job, _wait_for_all_workers) that do it right. The known environment flake is one of these five; in this review it passed under full-chunk load and failed solo in 1.44 s, the signature of a fixed wait racing worker teardown. Fixed sleeps also remain in test_cli.py (2 s, twice) and test_provision.py (1.2 s).
 Fix: convert the five cancel tests and the fixed sleeps to the existing polling helpers, waiting until the worker is gone and the state is as expected, with a bounded deadline. Same assertions, same coverage.
 Done when: no fixed-wait cancel test remains, and the known flake test passes solo and under load repeatedly.
@@ -279,6 +292,7 @@ Purpose: keeps every assertion these tests make today and makes them prove the s
 
 ## S36 (P2): The gui test marker covers only one file, so the GUI suite cannot be run or skipped as a group
 Covers: TS-F4.
+Status: DONE in v0.42.0.
 Problem: pytest.ini declares the gui marker and a guard test states the intent (test_installer.py:1859), but only test_gui.py carries the module mark. Measured: -m gui selects 376 of 2315 tests; -m "not gui" still selects 1939, including at least 64 window tests across test_v22 to test_v38. The guard test only checks the marker string inside test_gui.py, so it passes while the group claim is false.
 Fix: apply the gui marker at module level in every file that opens a MainWindow (or move the shared window fixture into conftest.py and mark there), and extend the guard test to assert every file defining a window fixture carries the marker.
 Done when: -m "not gui" selects no window test, -m gui selects all of them, and the guard test fails if a new window file forgets the mark.
@@ -286,6 +300,7 @@ Purpose: changes selection only; every GUI test still runs in a full run, exactl
 
 ## S37 (P2): Two modules are genuinely thin on tests, and the desktop validation tests can skip to green
 Covers: TS-F5.
+Status: DONE in v0.42.0.
 Problem: stella/style.py sits at 45 percent in-process coverage with its PressDipFilter event code (style.py:278-327) unhit in the coverage run; stella/install.py is at 51 percent with write_receipt (205-246) and main (264-289) unhit in-process; debug_log.py's CLI entry is likewise unhit. Behaviour is partly covered through subprocesses, but no in-process test pins the receipt contents from the module itself. Separately, the combined desktop-validate/shellcheck test skips if both tools are missing and silently half-checks if exactly one is present; on a machine without the lint tools the suite proves nothing about the double-click entries while reporting green (CI's lint job does cover this).
 Fix: add direct in-process tests for write_receipt and read_receipt round-tripping, for PressDipFilter press and release behaviour, and for the debug-log CLI entry; split the combined desktop/shellcheck test into two tests that each skip, or fail with a clear message, on their own tool.
 Done when: the named blocks are hit in-process, and each lint proof stands or skips on its own tool.

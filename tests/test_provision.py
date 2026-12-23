@@ -273,7 +273,17 @@ def test_run_download_reports_progress(monkeypatch, tmp_path):
     )
 
     def slow(repo):
-        time.sleep(1.2)
+        # v0.42.0 (S35): poll (bounded) until the progress
+        # poller has printed a PROGRESS line, instead of a
+        # fixed 1.2 s sleep guessed to outlast it.
+        deadline = time.monotonic() + 30
+        while not any(
+            ln.startswith("PROGRESS") for ln in lines
+        ):
+            assert time.monotonic() < deadline, (
+                "no progress line while the download ran"
+            )
+            time.sleep(0.05)
         return "/fake/cache/a-b"
 
     lines = []

@@ -1,6 +1,7 @@
 """v0.23.0 tests — the final UI polish slice (T189, T190, T191,
 T192, T193, T194). T189 is MOOTED by T16 (v0.11.0 deleted the
 settings form, Method combo with it) — pinned, not built."""
+
 import ast
 import os
 import subprocess
@@ -8,6 +9,10 @@ import sys
 from pathlib import Path
 
 import pytest
+
+# v0.42.0 (S36): this file opens a MainWindow - the gui
+# marker applies at module level, like test_gui.py.
+pytestmark = pytest.mark.gui
 
 ROOT = Path(__file__).resolve().parent.parent
 

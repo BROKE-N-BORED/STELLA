@@ -32,7 +32,7 @@ from pathlib import Path
 from .autoconfig import compute_settings, measure_pc
 from .strengths import derived_role
 
-STELLA_VERSION = "0.41.0"
+STELLA_VERSION = "0.42.0"
 
 # Slug: lowercase letters, digits, dash, underscore. Must start alnum.
 # No dots, no slashes — a slug can never climb out of its directory.
@@ -1517,6 +1517,12 @@ class Store:
             display_name=display,
             dataset_ref=src.get("dataset_ref", ""),
             settings=dict(src.get("settings", {})),
+            # v0.42.0 (S25): the settings source travels too, the
+            # way import preserves it (R88) - an auto clone stays
+            # auto (its settings re-pick at run start) and a
+            # manual clone stays manual, instead of every clone
+            # freezing the resolved values as hand-set ones.
+            settings_source=src.get("settings_source"),
             metamorph_mode=metamorph_mode(src),
             metamorph_notes=metamorph_notes,
         )

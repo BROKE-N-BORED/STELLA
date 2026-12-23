@@ -315,6 +315,17 @@ def _open_package(path: str | Path):
     raise StellaError(f"not a Stella export: no such file or folder: {path}")
 
 
+class ExportResultPath(Path):
+    """The path an export returns (v0.42.0, S26): a plain Path
+    in every way callers use it, carrying any damaged projects
+    the export had to skip under `skipped_damaged_projects`
+    (a list of {"name", "error"} dicts, empty when nothing was
+    skipped), so callers can warn about them the way clone
+    already does (R40)."""
+
+    skipped_damaged_projects: list = []
+
+
 def _export_target(out: Path, as_zip: bool) -> Path:
     """The path an export lands at (T171): the package folder, or
     the `.stella` file with the same name plus the suffix."""
@@ -968,6 +979,20 @@ def export_profile(
     )
     out = dest / (profile + PROFILE_EXPORT_SUFFIX)
     _clear_export_target(_export_target(out, as_zip), force, is_zip=as_zip)
+    # v0.42.0 (S26): damaged projects are skipped AND named,
+    # the way clone names them (R40) - in the result, in the
+    # package README below, and in the caller's message. The
+    # export still succeeds for the healthy projects.
+    skipped_damaged: list[dict] = []
+    if include_projects:
+        for p in store.list_projects(profile):
+            if p.get("_damaged"):
+                skipped_damaged.append({
+                    "name": p.get("name") or "(unnamed project)",
+                    "error": p.get(
+                        "_error", "its manifest cannot be read"
+                    ),
+                })
     projects = (
         [
             p for p in store.list_projects(profile)
@@ -1044,6 +1069,16 @@ def export_profile(
             contents = (
                 "No projects in this package: the profile alone.\n"
             )
+        if skipped_damaged:
+            skipped_lines = "\n".join(
+                f"- {s['name']} (damaged: {s['error']})"
+                for s in skipped_damaged
+            )
+            contents += (
+                "\nProjects NOT in this package, because their "
+                "records are damaged and could not be read:\n\n"
+                f"{skipped_lines}\n"
+            )
         if card_count:
             contents += (
                 f"\nReport cards attached: {card_count} "
@@ -1092,7 +1127,11 @@ def export_profile(
         "kind": "export", "package": "profile",
         "profile": profile, "project": "", "path": str(final),
     })
-    return final
+    # v0.42.0 (S26): the returned path names the skipped
+    # damaged projects, so the CLI and GUI callers can warn.
+    result_path = ExportResultPath(final)
+    result_path.skipped_damaged_projects = skipped_damaged
+    return result_path
 
 
 def _recipe_total_bytes(store, profile, project) -> int:

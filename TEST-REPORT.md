@@ -1,3 +1,69 @@
+# STELLA v0.42.0 - Test Report
+
+The P2 second-half batch (S23 to S37) of the review finish
+run from the full product review of 2026-12-22. Fifteen
+fixes, each making an existing promise true; no capability
+removed. The per-task record is in CHANGELOG.md.
+
+## Suite
+
+The runs below are the same 2,414 tests, run in chunks on
+the build machine (a single-process run of the whole suite
+OOMs on this VM; test_gui.py was run in three chunks by
+collected node id, and its last chunk was re-run in two
+smaller pieces after a hang was traced to a stale probe
+fixture, below).
+
+- Base suite: 2,339 passed, 74 skipped, 1 failed. Of the
+  74 skipped, 69 are training-stack tests skipped and did
+  not run on a base install - the count run_tests.sh prints
+  and requires separately (S7). The one failure was
+  test_gguf_job_shows_phase_progress, a progress-bar timing
+  flake under heavy machine load: it passed 3 of 3 solo
+  runs right after, and its code path is untouched by this
+  batch. The known cancel-timing flake
+  (test_install_training_button_disabled_while_job_runs)
+  passed in its chunk and 5 of 5 solo runs after the S35
+  polling conversion.
+- Full-stack suite (CI train job): not re-measured locally
+  for this batch; the suite the CI train job runs is this
+  same suite with the training stack installed, and its
+  totals land with the CI run. The base totals above are
+  the local record for v0.42.0. 69 training-stack tests
+  skipped in the base run are the ones the full-stack run
+  exists to exercise.
+
+## What was verified beyond the suite
+
+- Every fix in the batch has a test that fails without it
+  (tests/test_v42.py, 27 tests), in the existing style:
+  hub-matching probes for vision and vl variants, distill
+  think-block probes through the fake teacher, clone source
+  probes for auto and manual projects, a damaged-project
+  export probe at the engine and the command line, kept-JSON
+  probes for the purge and checkpoint prompts, no-size-line
+  export refusal probes, doctor and script help wording
+  probes, uninstall cache probes in a fake home (named under
+  --yes, offered and removed interactively), probe-gate
+  stale-result probes, a tokenize-count probe for the
+  validation cap, and direct in-process tests for the
+  install receipt, the press-dip filter, and the debug-log
+  entry.
+- Marker selection measured: -m gui selects 951 of 2,414
+  tests (was 376), -m "not gui" selects 1,463, and the two
+  sets add up to the whole suite with no window test in the
+  not-gui set.
+- Four existing tests were updated where the batch changes
+  the behaviour they pinned: the empty-home hint test now
+  expects the S30 spelling, the R116 pip-cache test now
+  expects the S31 closing line instead of silence under
+  --yes, and the two GUI export-preview tests save a
+  current (version 3, full fast set) probe result, because
+  the v2-era fixture they used is exactly the stale
+  evidence S33 now refuses - with the old fixture the
+  export correctly refused and the preview test hung on
+  the unpinned warning dialog.
+
 # STELLA v0.41.0 — Test Report
 
 The P2 first-half batch (S9 to S22) of the review finish run

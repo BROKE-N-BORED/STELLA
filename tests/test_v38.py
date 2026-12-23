@@ -18,6 +18,7 @@ validation loss says when it covers only the first 50 rows
 (screen and saved report), and the Modelfile FROM line is
 unquoted, the form real Ollama v0.40.16 accepted.
 """
+
 import json
 import math
 import os
@@ -35,6 +36,10 @@ from stella.model import STELLA_VERSION, StellaError, Store
 from stella.probe import probe_gate
 from stella.sleep import validate_threshold
 from stella.train import check_dataset, val_loss_note
+
+# v0.42.0 (S36): this file opens a MainWindow - the gui
+# marker applies at module level, like test_gui.py.
+pytestmark = pytest.mark.gui
 
 ROOT = Path(__file__).resolve().parent.parent
 
