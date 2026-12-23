@@ -1693,21 +1693,25 @@ class CollapsibleSection(QWidget):
     choice, nothing is hidden by default. Content goes in
     `content_layout`."""
 
-    def __init__(self, title: str, parent=None):
+    def __init__(self, title: str, parent=None, *, expanded: bool = True):
         super().__init__(parent)
         self._title = title
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        self.header_btn = QPushButton(f"\u25be {title}")
+        arrow = "\u25be" if expanded else "\u25b8"
+        self.header_btn = QPushButton(f"{arrow} {title}")
         self.header_btn.setObjectName("sectionHeader")
         self.header_btn.setFlat(True)
         self.header_btn.setCheckable(True)
-        self.header_btn.setChecked(True)
-        self.header_btn.toggled.connect(self._on_toggled)
         layout.addWidget(self.header_btn)
         self.content = QWidget()
+        self.content.setVisible(expanded)
         self.content_layout = QVBoxLayout(self.content)
         layout.addWidget(self.content)
+        # The starting fold state is set after the content exists
+        # (the toggled slot touches it), then the signal connects.
+        self.header_btn.setChecked(expanded)
+        self.header_btn.toggled.connect(self._on_toggled)
 
     @property
     def title(self) -> str:
@@ -3559,13 +3563,16 @@ class SettingsWindow(QDialog):
         outer.addWidget(scroll, 1)
         self.sections: dict[str, CollapsibleSection] = {}
 
-        def section(title: str) -> QVBoxLayout:
-            part = CollapsibleSection(title)
+        def section(title: str, *, expanded: bool = False) -> QVBoxLayout:
+            part = CollapsibleSection(title, expanded=expanded)
             self.sections[title] = part
             layout.addWidget(part)
             return part.content_layout
 
-        home = section("Where Stella keeps things")
+        # v0.44.0 (S55): Settings opens as a short list of
+        # topics - the first section open, the rest folded,
+        # each still one click away from everything inside it.
+        home = section("Where Stella keeps things", expanded=True)
         self.home_label = QLabel(str(main.store.home))
         self.home_label.setWordWrap(True)
         self.home_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -3599,12 +3606,29 @@ class SettingsWindow(QDialog):
         self.chat_combo.setPlaceholderText("Pick a model for chat")
         self.chat_combo.currentIndexChanged.connect(self._on_chat_model_changed)
         chat.addWidget(self.chat_combo)
+        # v0.44.0 (S61): a free-text model name for the keyed
+        # providers, shown when the picker's "Other model
+        # name..." entry is picked - the provider layer accepts
+        # any name, so the picker no longer caps the list at
+        # the curated models. Stored the same way every other
+        # chat pick is (through the main window's setters).
+        self.chat_other_model = QLineEdit()
+        self.chat_other_model.setPlaceholderText(
+            "Other model name, exactly as the provider names it"
+        )
+        self.chat_other_model.setVisible(False)
+        self.chat_other_model.editingFinished.connect(
+            self._on_other_model_edited
+        )
+        chat.addWidget(self.chat_other_model)
         chat.addWidget(
             _help_label(
                 "The model the Chat window talks to. Models on this PC "
                 "run through Ollama. Groq and Gemini models need a key, "
                 "added below under AI providers: greyed out models need "
-                "a key first. Nothing is picked until you pick one."
+                "a key first. Nothing is picked until you pick one. "
+                "Pick Other model name to use a Groq or Gemini model "
+                "that is not in the list yet."
             )
         )
         self._load_chat_models()
@@ -3964,6 +3988,20 @@ class SettingsWindow(QDialog):
                 enabled = has_key(home, pid)
                 for name in PROVIDERS[pid]["models"]:
                     add_model(pid, name, enabled)
+                # v0.44.0 (S61): a saved non-curated pick stays
+                # in the list as itself, and every keyed provider
+                # offers the free-text entry.
+                if (
+                    saved_provider == pid
+                    and saved_model
+                    and saved_model not in PROVIDERS[pid]["models"]
+                ):
+                    add_model(pid, saved_model, enabled)
+                self.chat_combo.addItem(
+                    "Other model name...", f"{pid}|__other__"
+                )
+                _item = model.item(self.chat_combo.count() - 1)
+                _item.setEnabled(enabled)
             custom = load_providers(home).get("custom", {})
             if isinstance(custom, dict) and custom.get("model"):
                 add_header("Custom")
@@ -3979,15 +4017,50 @@ class SettingsWindow(QDialog):
                 self.chat_combo.setCurrentIndex(index)
             else:
                 self.chat_combo.setCurrentIndex(-1)
+            self._sync_other_model_field()
         finally:
             self.chat_combo.blockSignals(False)
+
+    def _sync_other_model_field(self):
+        """v0.44.0 (S61): the free-text field shows only while
+        an "Other model name..." entry is the current pick."""
+        data = self.chat_combo.currentData()
+        is_other = isinstance(data, str) and data.endswith("|__other__")
+        self.chat_other_model.setVisible(is_other)
+        if is_other:
+            provider = data.partition("|")[0]
+            if (self._main.chat_provider or "") == provider:
+                self.chat_other_model.setText(self._main.chat_model or "")
+
+    def _on_other_model_edited(self):
+        """v0.44.0 (S61): typing a name under Other applies it
+        as the chat pick for that provider, the same way the
+        Custom model name is stored."""
+        data = self.chat_combo.currentData()
+        if not (isinstance(data, str) and data.endswith("|__other__")):
+            return
+        name = self.chat_other_model.text().strip()
+        if not name:
+            return
+        provider = data.partition("|")[0]
+        self._main.set_chat_provider(provider)
+        self._main.set_chat_model(name)
+        self._load_chat_models()
 
     def _on_chat_model_changed(self, index):
         if index < 0:
             return
         data = self.chat_combo.itemData(index)
+        self._sync_other_model_field()
         if isinstance(data, str) and "|" in data:
             provider, _sep, model = data.partition("|")
+            if model == "__other__":
+                # Wait for the typed name; _on_other_model_edited
+                # applies it. Any text already in the field (the
+                # saved pick for this provider) applies at once.
+                if self.chat_other_model.text().strip():
+                    self._on_other_model_edited()
+                return
             self._main.set_chat_provider(provider)
             self._main.set_chat_model(model)
 
@@ -5394,11 +5467,17 @@ class MainWindow(QMainWindow):
         # the list (name is the default — the old filesystem order
         # is gone). Filtering keeps the selection when the selected
         # profile still matches.
+        # v0.44.0 (S57): the filter and sort controls live in
+        # one container, hidden until at least two profiles
+        # exist - on a first run there is nothing to filter.
+        self.tree_filter_container = QWidget()
+        filter_container_layout = QVBoxLayout(self.tree_filter_container)
+        filter_container_layout.setContentsMargins(0, 0, 0, 0)
         self.tree_filter = QLineEdit()
         self.tree_filter.setPlaceholderText("Filter profiles...")
         self.tree_filter.setClearButtonEnabled(True)
         self.tree_filter.textChanged.connect(self._on_tree_filter_changed)
-        left_layout.addWidget(self.tree_filter)
+        filter_container_layout.addWidget(self.tree_filter)
         filter_row = QHBoxLayout()
         self.tree_role_filter = QComboBox()
         self.tree_role_filter.addItem("All roles")
@@ -5416,7 +5495,9 @@ class MainWindow(QMainWindow):
             self._on_tree_filter_changed
         )
         filter_row.addWidget(self.tree_sort)
-        left_layout.addLayout(filter_row)
+        filter_container_layout.addLayout(filter_row)
+        left_layout.addWidget(self.tree_filter_container)
+        self.tree_filter_container.setVisible(False)
         self.tree = QTreeWidget()
         self.tree.setHeaderHidden(True)
         self.tree.setColumnCount(1)
@@ -5804,7 +5885,7 @@ class MainWindow(QMainWindow):
         self.stat_speed = QLabel("Speed: not started")
         self.stat_ram = QLabel("RAM: not started")
         self.stat_time_left = QLabel("Time left: not started")
-        self.stat_epoch = QLabel("Epoch: not started")
+        self.stat_epoch = QLabel("Round through your examples: not started")
         for label in (
             self.stat_speed, self.stat_ram,
             self.stat_time_left, self.stat_epoch,
@@ -6467,6 +6548,11 @@ class MainWindow(QMainWindow):
         # T180: the filter + sort (name is the default order, not
         # the old filesystem order). Children stay in name order.
         self._apply_tree_filter(profiles)
+        # v0.44.0 (S57): the filter/sort row appears on its own
+        # when the second profile is created, and goes away
+        # again below two.
+        if getattr(self, "tree_filter_container", None) is not None:
+            self.tree_filter_container.setVisible(len(profiles) >= 2)
         for slug, item in self._tree_profiles.items():
             item.setExpanded(slug in expanded)
         if vbar is not None:
@@ -7744,7 +7830,7 @@ class MainWindow(QMainWindow):
         self.stat_speed.setText("Speed: not started")
         self.stat_ram.setText("RAM: not started")
         self.stat_time_left.setText("Time left: not started")
-        self.stat_epoch.setText("Epoch: not started")
+        self.stat_epoch.setText("Round through your examples: not started")
 
     @staticmethod
     def _format_duration(seconds: float) -> str:
@@ -7792,9 +7878,15 @@ class MainWindow(QMainWindow):
         else:
             self.stat_ram.setText("RAM: unknown")
         if epoch:
-            self.stat_epoch.setText(f"Epoch {epoch}")
+            # v0.44.0 (S56): plain words - an epoch is one round
+            # through all the examples, and the card says that.
+            self.stat_epoch.setText(
+                f"Round {epoch} through your examples"
+            )
         else:
-            self.stat_epoch.setText("Epoch: not started")
+            self.stat_epoch.setText(
+                "Round through your examples: not started"
+            )
 
     # -- downloads --------------------------------------------------
     def _offer_bridge_repo(self, slug, after_done=None) -> str | None:

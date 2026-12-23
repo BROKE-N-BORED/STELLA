@@ -1,5 +1,5 @@
 STELLA task list from the full product review of 2026-12-22 (build v0.39.0)
-Status: 54 of 72 tasks are DONE (S1-S54, in v0.40.0-v0.43.0); 18 tasks are OPEN.
+Status: 72 of 72 tasks are DONE (S1-S72, in v0.40.0-v0.44.0); 0 tasks are OPEN.
 83 findings from nine area audits, folded into 72 tasks. No P0 emergencies.
 The detailed list with evidence for every task is in stella-review-task-list-2026-12-22.md.
 
@@ -62,21 +62,21 @@ S51. A profile made from a Hugging Face repo never gets strengths or a derived r
 S52. A freshly cloned project contains a notes backup for notes nobody wrote — DONE in v0.43.0
 S53. Profile rows end with a bare question mark that nothing on screen explains — DONE in v0.43.0
 S54. The session header shows the dataset as a full file path — DONE in v0.43.0
-S55. The Settings window opens with every section already unfolded
-S56. Epoch is shown on the main screen and never explained
-S57. First run shows list controls for a list that does not exist yet
-S58. The guide and README state things the product does not do
-S59. A slow Ollama is reported as not answering
-S60. Plan approval wording misfires at the edges both ways
-S61. The chat-model picker cannot offer models beyond the curated lists
-S62. The install receipt tells the user to send it to Arlo
-S63. The broken-venv install error tells a no-terminal user to fix it with rm -rf
-S64. Install can leave a broken desktop icon behind, and claims the desktop icon works before the trust step is checked
-S65. A damaged probe result crashes probe-results, and informational results print a misleading 0/0
-S66. An interrupted sleep cycle is invisible: resume ignores --dream silently and sleep-status never mentions it
-S67. The replay check silently changes its before baseline when the previous cycle is gone
-S68. The dreaming-skipped message leaks a raw library error
-S69. The shipped docs folder is mostly internal audit history, and the README status log reads out of order
-S70. The pytest timeout is very loose and CI has no job-level backstop
-S71. There is no coverage measurement anywhere, and the obvious measurement is blind to subprocess tests
-S72. Two version test files kept an old, weaker window fixture
+S55. The Settings window opens with every section already unfolded — DONE in v0.44.0
+S56. Epoch is shown on the main screen and never explained — DONE in v0.44.0
+S57. First run shows list controls for a list that does not exist yet — DONE in v0.44.0
+S58. The guide and README state things the product does not do — DONE in v0.44.0
+S59. A slow Ollama is reported as not answering — DONE in v0.44.0
+S60. Plan approval wording misfires at the edges both ways — DONE in v0.44.0
+S61. The chat-model picker cannot offer models beyond the curated lists — DONE in v0.44.0
+S62. The install receipt tells the user to send it to Arlo — DONE in v0.44.0
+S63. The broken-venv install error tells a no-terminal user to fix it with rm -rf — DONE in v0.44.0
+S64. Install can leave a broken desktop icon behind, and claims the desktop icon works before the trust step is checked — DONE in v0.44.0
+S65. A damaged probe result crashes probe-results, and informational results print a misleading 0/0 — DONE in v0.44.0
+S66. An interrupted sleep cycle is invisible: resume ignores --dream silently and sleep-status never mentions it — DONE in v0.44.0
+S67. The replay check silently changes its before baseline when the previous cycle is gone — DONE in v0.44.0
+S68. The dreaming-skipped message leaks a raw library error — DONE in v0.44.0
+S69. The shipped docs folder is mostly internal audit history, and the README status log reads out of order — DONE in v0.44.0
+S70. The pytest timeout is very loose and CI has no job-level backstop — DONE in v0.44.0
+S71. There is no coverage measurement anywhere, and the obvious measurement is blind to subprocess tests — DONE in v0.44.0
+S72. Two version test files kept an old, weaker window fixture — DONE in v0.44.0

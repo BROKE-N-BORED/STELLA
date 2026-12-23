@@ -605,6 +605,25 @@ def probe_gate(result: dict, *, max_increase: float = 0.0,
             f"{'s' if silent != 1 else ''} ({side} pass). A silent "
             "model fails the gate"
         )
+    # v0.44.0 (S65): the rates are validated where the totals
+    # are - a non-numeric or non-finite rate used to crash the
+    # subtraction below with a raw error. A damaged rate makes
+    # the result incomplete, in the same wording as a bad total.
+    import math as _math
+
+    def _bad_rate(side: dict) -> bool:
+        rate = side.get("rate")
+        return (
+            not isinstance(rate, (int, float))
+            or isinstance(rate, bool)
+            or not _math.isfinite(rate)
+        )
+
+    if _bad_rate(before) or _bad_rate(after):
+        return False, (
+            "this probe result does not say how many prompts "
+            "ran, so it is incomplete. Run the probe again"
+        )
     before_rate = before["rate"]
     after_rate = after["rate"]
     # R65: always recomputed from the measured rates — a

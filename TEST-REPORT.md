@@ -1,3 +1,89 @@
+# STELLA v0.44.0 - Test Report
+
+The final P3 batch (S55 to S72) of the review finish run
+from the full product review of 2026-12-22. Eighteen
+fixes, each making an existing promise true; no capability
+removed. With this batch the review list is closed: 72 of
+72 tasks done. The per-task record is in CHANGELOG.md.
+
+## Suite
+
+The runs below are the same 2,497 tests (the v0.43.0
+suite plus 37 new tests in tests/test_v44.py), run in
+chunks on the build machine (a single-process run of the
+whole suite OOMs on this VM; test_gui.py was run in three
+chunks by collected node id). The core chunk and the
+v22-v33 chunk were re-run whole after in-flight fixes, so
+every total below is from a completed green run; the one
+failure in the v34-v44 chunk was this report's own pin
+test, written before this section existed, and it passes
+with the section in place.
+
+- Base suite: 2,423 passed, 74 skipped, 0 failed. Of the
+  74 skipped, 69 are training-stack tests skipped and did
+  not run on a base install - the count run_tests.sh
+  prints and requires separately (S7). The known
+  cancel-timing flake
+  (test_install_training_button_disabled_while_job_runs)
+  passed in its chunk this run and needed no A/B re-check.
+- Full-stack suite (CI train job): not re-measured locally
+  for this batch; the suite the CI train job runs is this
+  same suite with the training stack installed, and its
+  totals land with the CI run. The base totals above are
+  the local record for v0.44.0. 69 training-stack tests
+  skipped in the base run are the ones the full-stack run
+  exists to exercise.
+
+## What was verified beyond the suite
+
+- Every fix in the batch has a test that fails without it
+  (tests/test_v44.py, 37 tests), in the existing style:
+  offscreen window probes for the folded Settings opening,
+  the plain-words round readout, the filter row that waits
+  for a second profile, and the Other-model picker entry
+  applied to the conversation; guide and README wording
+  probes; fake-server probes for the slow-vs-dead Ollama
+  wording on both chat paths; scripted-chat probes for the
+  plan question, deferral, new approval phrases and the
+  N10 negations; receipt, install.sh wording and
+  desktop-claim probes, including a full install run with
+  a failing gio stub that must claim no desktop icon;
+  probe-gate and probe-results probes for damaged rates
+  and missing totals in both modes; sleep probes for the
+  unfinished cycle in status, the resume dreaming note,
+  the replay baseline fallback, and the plain dream-skip
+  wording against a dead address; a release-zip build
+  asserting docs/ holds only FORMAT.md; CI and timeout
+  wiring probes; and source probes for the shared window
+  fixture pattern in test_v25.py and test_v26.py.
+- Existing tests updated where the batch changes what
+  they pinned: the Settings collapsible test and the
+  stale-list warning test follow the folded opening (S55);
+  the run-stats test follows the plain-words readout
+  (S56); the chat-picker count follows the two new Other
+  entries (S61); the plan other-message test now uses a
+  plain statement, since a question keeps the plan (S60);
+  the README and guide wording tests follow the by-role
+  probe counts and the removed command-line sentences
+  (S58); the dream-down test follows the plain wording
+  (S68); the three desktop-claim installer tests stub a
+  succeeding gio, since this VM's real gio cannot set
+  xattrs (S64); the CI pytest-timeout count follows the
+  new coverage job (S71); and the current-version pins in
+  tests/test_v41.py, tests/test_v42.py and
+  tests/test_v43.py now read 0.44.0, as at every version
+  bump.
+- Slowest-test measurement for the pytest timeout (S70):
+  chunk durations were recorded with --durations; the
+  slowest legitimate test on the base run was 15.60s
+  (test_ollama_bridge.py::test_cli_bridge_unknown_tag).
+  pytest.ini now carries that basis and a 120s timeout
+  (about 7.7x). The full-stack run was not re-measured
+  locally: the local torch proof venv no longer exists
+  (only its report file remains), and pytest.ini says so.
+- The release zip's docs/ holds only FORMAT.md, proven
+  by the zip test above and by listing the built zip.
+
 # STELLA v0.43.0 - Test Report
 
 The P3 batch (S38 to S54) of the review finish run from

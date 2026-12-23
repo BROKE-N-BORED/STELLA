@@ -1522,10 +1522,11 @@ def test_settings_window_chat_model_picker(window, seed_models):
     seed_models(["lfm3:1.7b", "qwen3.5:2b"])
     settings_win = window.open_settings_window()
     # Nothing selected by default. The list is grouped: an Ollama
-    # header + 2 models, a Groq header + 2, a Gemini header + 2.
+    # header + 2 models, a Groq header + 2 models + Other entry
+    # (v0.44.0, S61), a Gemini header + 2 models + Other entry.
     # No key saved, so the cloud models are greyed out.
     assert settings_win.chat_combo.currentIndex() == -1
-    assert settings_win.chat_combo.count() == 9
+    assert settings_win.chat_combo.count() == 11
     combo = settings_win.chat_combo
     assert combo.itemText(0) == "On this PC (Ollama)"
     assert not combo.model().item(0).isEnabled()
@@ -1534,7 +1535,8 @@ def test_settings_window_chat_model_picker(window, seed_models):
     assert combo.itemText(3) == "Groq"
     assert combo.itemData(4) == "groq|openai/gpt-oss-120b"
     assert not combo.model().item(4).isEnabled()
-    assert combo.itemText(6) == "Gemini"
+    assert combo.itemData(6) == "groq|__other__"
+    assert combo.itemText(7) == "Gemini"
     combo.setCurrentText("qwen3.5:2b")
     assert window.chat_model == "qwen3.5:2b"
     assert window.chat_provider == "ollama"
@@ -3268,13 +3270,15 @@ def test_run_stats_update_with_progress(window):
     assert window.stat_speed.text() == "Speed: not started"
     assert window.stat_ram.text() == "RAM: not started"
     assert window.stat_time_left.text() == "Time left: not started"
-    assert window.stat_epoch.text() == "Epoch: not started"
+    assert window.stat_epoch.text() == (
+        "Round through your examples: not started"
+    )
     window._on_train_progress(5, 20, 2.5, 1)
     window._on_train_progress(10, 20, 2.0, 1)
     assert "steps a minute" in window.stat_speed.text()
     assert "GB used" in window.stat_ram.text()
     assert "Time left: about" in window.stat_time_left.text()
-    assert window.stat_epoch.text() == "Epoch 1"
+    assert window.stat_epoch.text() == "Round 1 through your examples"
 
 
 def test_last_run_curve_rebuilds_from_log(window, seeded, qapp):
@@ -4002,8 +4006,10 @@ def test_project_window_save_visible_without_scrolling(window, qapp):
 
 
 def test_settings_sections_are_collapsible(window, qapp):
-    """T80: every Settings section is a collapsible group, open by
-    default; collapsing hides its content."""
+    """T80, updated v0.44.0 (S55): every Settings section is a
+    collapsible group; the window opens with the first section
+    open and the rest folded, and each still opens and closes
+    with one click."""
     from stella.gui import CollapsibleSection
 
     settings_win = window.open_settings_window()
@@ -4016,7 +4022,17 @@ def test_settings_sections_are_collapsible(window, qapp):
     }
     for section in settings_win.sections.values():
         assert isinstance(section, CollapsibleSection)
-        assert section.is_expanded()
+    # S55: only the first section starts open.
+    assert settings_win.sections[
+        "Where Stella keeps things"
+    ].is_expanded()
+    for title in ("Ollama", "Chat model", "AI providers", "Ease of use"):
+        assert not settings_win.sections[title].is_expanded()
+        settings_win.sections[title].header_btn.click()
+        qapp.processEvents()
+        assert settings_win.sections[title].is_expanded()
+        settings_win.sections[title].header_btn.click()
+        qapp.processEvents()
     section = settings_win.sections["Where Stella keeps things"]
     section.header_btn.click()
     qapp.processEvents()
@@ -9075,6 +9091,9 @@ def test_settings_warns_when_model_list_stale(window, monkeypatch, qapp):
     monkeypatch.setitem(PROVIDERS["groq"], "checked", "2020-01-01")
     win = window.open_settings_window()
     win.show()
+    # v0.44.0 (S55): Settings opens with the AI providers
+    # section folded - open it before judging visibility.
+    win.sections["AI providers"].set_expanded(True)
     qapp.processEvents()
     assert win._freshness_label.isVisible()
     assert "Groq" in win._freshness_label.text()

@@ -99,8 +99,8 @@ to train it, press Download model: Stella offers the Hugging
 Face repo it found for that model, and downloads it when you
 say yes.
 
-Bigger models need more memory. This PC has 8 GB. Models around
-1.5 to 2 billion parameters fit. An 8 billion parameter model does
+Bigger models need more memory. Models around
+1.5 to 2 billion parameters fit on a PC like this one. An 8 billion parameter model does
 not fit, and Stella will refuse rather than freeze your PC.""",
     ),
     (
@@ -130,11 +130,6 @@ model, and "Keep the one set" downloads the one that is set.
 Keeping is a real choice, not a mistake: if the set repo is
 the one you meant, pick Keep, and Stella remembers the
 choice and does not warn about that repo again.
-
-It also runs from the command line: stella bridge followed by
-the tag. The answer is a short report: the Hugging Face repo
-when Bridge is sure, or its best guess with how sure it is,
-plus what to check when it cannot tell.
 
 Honest limits: Bridge matches by name, so it can guess wrong
 for a tag it has never seen, and it cannot help with a model
@@ -219,7 +214,7 @@ the first problem it finds.
 
 Training loads the base model plus the training tools into
 memory. Stella checks the estimate first and refuses if it will
-not fit in 8 GB, rather than freezing your PC.
+not fit in this PC's memory, rather than freezing your PC.
 
 When training finishes, the adapter is saved in the project
 folder. It is small (tens of megabytes). The base model is
@@ -333,10 +328,12 @@ alike.""",
     (
         "The refusal probe",
         """The refusal probe checks whether tuning taught the model
-to refuse things it used to answer. It runs 18 plainly harmless
-prompts by default, 24 for a governing seat (coding help, plain
-questions), through the model before and after tuning, and counts
-refusals each time.
+to refuse things it used to answer. It runs the prompt set for
+the model's job: 24 plainly harmless prompts for a governing
+seat (coding help, plain questions), 12 for a utility, vision
+or all-rounder model, and 18 for a model whose job has no set
+of its own, through the model before and after tuning, and
+counts refusals each time.
 
 Run refusal probe is on the main screen, under the training
 details. It loads the base model,
@@ -363,8 +360,7 @@ Stella guards it twice.
 
 First, before training: a profile bound for a governing seat
 on a stock base warns you, naming the seat and the base. The
-window asks whether to train anyway; the command line warns
-and carries on. Training a governing seat on a stock base
+window asks whether to train anyway before it starts. Training a governing seat on a stock base
 teaches it to refuse, which is exactly what the seat must not
 do.
 

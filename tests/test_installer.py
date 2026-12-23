@@ -51,6 +51,21 @@ def copy_tree(tmp_path: Path, name: str = "stella") -> Path:
     return dest
 
 
+def gio_stub_env(tmp_path: Path, succeed: bool = True) -> dict[str, str]:
+    """A fake `gio` first on PATH (v0.44.0, S64): the trust
+    call's outcome decides the installer's desktop claim, and
+    this VM's real gio cannot set xattrs at all, so the claim
+    tests stub it - success claims the icon, failure must not."""
+    stub = tmp_path / ("gio-ok" if succeed else "gio-fail")
+    stub.mkdir(exist_ok=True)
+    script = stub / "gio"
+    script.write_text(
+        "#!/bin/sh\nexit 0\n" if succeed else "#!/bin/sh\nexit 1\n"
+    )
+    script.chmod(0o755)
+    return {"PATH": str(stub) + os.pathsep + os.environ["PATH"]}
+
+
 def make_home(tmp_path: Path, name: str = "home", desktop: bool = False) -> Path:
     home = tmp_path / name
     home.mkdir(parents=True, exist_ok=True)
@@ -448,7 +463,7 @@ def test_install_claims_desktop_icon_when_copy_lands(tmp_path):
     claims it."""
     tree = copy_tree(tmp_path)
     home = make_home(tmp_path, desktop=True)
-    res = installed(tree, home)
+    res = installed(tree, home, env_extra=gio_stub_env(tmp_path))
     copy = home / "Desktop" / "Stella.desktop"
     assert copy.is_file()
     assert os.access(copy, os.X_OK)
@@ -736,7 +751,7 @@ def test_install_places_training_icon_on_desktop(tmp_path):
     double-click from the desktop."""
     tree = copy_tree(tmp_path)
     home = make_home(tmp_path, desktop=True)
-    res = installed(tree, home)
+    res = installed(tree, home, env_extra=gio_stub_env(tmp_path))
     icon = home / "Desktop" / "Install Stella Training.desktop"
     assert icon.is_file()
     assert os.access(icon, os.X_OK)
@@ -1595,6 +1610,8 @@ def test_install_uses_the_localized_desktop_dir(tmp_path):
     home = make_home(tmp_path)
     (home / "Bureau").mkdir()
     env = make_localized_desktop_env(tmp_path, home)
+    _gio_dir = gio_stub_env(tmp_path)["PATH"].split(os.pathsep)[0]
+    env["PATH"] = _gio_dir + os.pathsep + env["PATH"]
     res = installed(tree, home, env_extra=env)
     assert (home / "Bureau" / "Stella.desktop").is_file()
     assert (home / "Bureau" / "Install Stella Training.desktop").is_file()
@@ -1907,4 +1924,6 @@ def test_pytest_timeout_is_wired_into_both_install_paths():
     ci_text = (
         ROOT / ".github" / "workflows" / "ci.yml"
     ).read_text()
-    assert ci_text.count("pytest-timeout") == 2
+    # v0.44.0 (S71): the coverage job installs it too - three
+    # install paths now (base, train, coverage).
+    assert ci_text.count("pytest-timeout") == 3

@@ -343,6 +343,34 @@ job, export it as a usable package.
   network before the slow step; and the README and the How
   to Use Bridge topic are brought up to date (the full
   record for every version is in CHANGELOG.md).
+- v0.44.0 review fixes, P3 final batch (2026-12-23):
+  Settings opens with its sections folded except the first;
+  the training card names its round through your examples
+  in plain words instead of "epoch"; the profile filter and
+  sort controls wait until a second profile exists; the
+  guide stops pointing at the command line, stops stating
+  this PC's memory as a fact, and gives the probe counts by
+  role; a slow Ollama is reported as slow, not as not
+  answering; a question about a waiting plan keeps the plan
+  and is answered, common yes phrases approve it, and "ok
+  later" puts it off instead of refusing it; the chat-model
+  picker takes any Groq or Gemini model name, not just the
+  listed ones; the install receipt names no one; the
+  broken-environment install error leads with the
+  file-manager steps; a failed desktop training icon leaves
+  no broken icon behind, and a desktop icon is only claimed
+  when it was actually trusted; damaged probe results are
+  named incomplete instead of crashing or printing 0/0; an
+  interrupted sleep cycle shows in sleep status, a resume
+  says plainly that it finishes without dreaming, the
+  replay check names the adapter it measured against and
+  falls back to the newest surviving one, and a skipped
+  dream says why in plain words; the release zip's docs
+  folder holds only the format document; the test timeout
+  carries a fresh measured basis and CI jobs carry their
+  own time bounds and publish a coverage report; and two
+  old window fixtures match the shared pattern (the full
+  record for every version is in CHANGELOG.md).
 - v0.43.0 review fixes, P3 batch (2026-12-23):
   a usage error in --json mode prints the JSON error
   document too; the long-running commands' help no longer
@@ -426,22 +454,6 @@ job, export it as a usable package.
   states its training-stack skip count separately; and one
   central version pin test covers every version surface
   (the full record for every version is in CHANGELOG.md).
-- v0.39.0 review fixes, P3 second half (2026-12-21): a
-  distill retry announces itself before the second try;
-  importing over an existing profile warns that the
-  package's report cards were skipped, and the guide states
-  that rule; the wheel cache removes a hash-mismatching
-  encoded-name twin and accepts an uppercase .WHL; a
-  duplicate chat tool block runs once and a malformed one
-  no longer discards the turn; a custom provider address
-  with a query string or fragment is refused at save time;
-  --quiet works on requant and export-gguf; --verbose
-  prints the traceback for ordinary failures; saying No at
-  a delete confirmation exits 0; the wheel download
-  failure line is plain words with the detail in the log
-  only; all four launcher scripts ship executable; and
-  the guide and format doc wording is brought up to date
-  (the full record for every version is in CHANGELOG.md).
 - v0.38.0 review fixes, P3 first half (2026-12-21): the Hub
   lookup posts a closing status when it finds nothing or
   cannot reach Hugging Face; a new profile is stamped
@@ -465,6 +477,22 @@ job, export it as a usable package.
   accepted for a folder with spaces in its path (the full
   record for every version is in CHANGELOG.md).
 
+- v0.39.0 review fixes, P3 second half (2026-12-21): a
+  distill retry announces itself before the second try;
+  importing over an existing profile warns that the
+  package's report cards were skipped, and the guide states
+  that rule; the wheel cache removes a hash-mismatching
+  encoded-name twin and accepts an uppercase .WHL; a
+  duplicate chat tool block runs once and a malformed one
+  no longer discards the turn; a custom provider address
+  with a query string or fragment is refused at save time;
+  --quiet works on requant and export-gguf; --verbose
+  prints the traceback for ordinary failures; saying No at
+  a delete confirmation exits 0; the wheel download
+  failure line is plain words with the detail in the log
+  only; all four launcher scripts ship executable; and
+  the guide and format doc wording is brought up to date
+  (the full record for every version is in CHANGELOG.md).
 ## Install
 
 Unzip a release anywhere, then double-click **Install Stella** in the
@@ -644,9 +672,11 @@ slow on a Ryzen 3 — hours for a real run — and that is expected.
   to run it by hand. llama.cpp
   is a separate one-time install (the export names the steps if it
   is missing).
-- **Refusal probe**: a built-in set of 18 plainly benign prompts
-  by default, 24 for a governing seat (coding help, shell
-  commands, plain questions) run before and after tuning,
+- **Refusal probe**: a built-in prompt set picked by the
+  model's job - 24 plainly benign prompts for a governing seat
+  (coding help, shell commands, plain questions), 12 for a
+  utility, vision or all-rounder model, and 18 for a model
+  whose job has no set of its own - run before and after tuning,
   reporting the refusal-rate change. For a governing-seat tune
   (driver, reviewer, tester, fast) it is a gate: if tuning
   re-taught refusals, the gate fails the tune (a failed gate

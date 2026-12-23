@@ -891,10 +891,13 @@ def test_plan_refusal_clears_plan(agent):
 
 
 def test_plan_other_message_drops_plan(agent):
+    # v0.44.0 (S60): a QUESTION about a pending plan now keeps
+    # it (see test_v44.py); a plain other statement still drops
+    # it, as before.
     agent.reply("just do it")
     assert agent.pending_plan is not None
     agent._chat_fn = ScriptedChat(["A profile is one base model."])
-    reply = agent.reply("what is a profile?")
+    reply = agent.reply("profiles are great")
     assert agent.pending_plan is None
     assert reply == "A profile is one base model."
 

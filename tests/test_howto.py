@@ -94,14 +94,15 @@ def test_jobs_start_from_the_window_not_the_terminal():
 
 
 def test_probe_topic_names_right_seats_and_counts():
-    # R70: the probe topic names the real governing seats
-    # (driver, reviewer, tester, fast — not judge/merger) and
-    # the real prompt counts (18 by default, 24 for a
-    # governing seat — not 12).
+    # R70, updated v0.44.0 (S58): the probe topic names the
+    # real governing seats (driver, reviewer, tester, fast -
+    # not judge/merger) and the real prompt counts by role
+    # (24 governing, 12 utility/vision/all-rounder, 18 for a
+    # model whose job has no set of its own).
     probe = topic_text("The refusal probe")
-    assert "18 plainly harmless" in probe
-    assert "24 for a governing seat" in probe
-    assert "12 plainly harmless" not in probe
+    assert "24 plainly harmless" in probe
+    assert "12 for a utility, vision" in probe
+    assert "18 for a model whose job" in probe
     assert "driver, reviewer,\ntester, fast" in probe
     assert "judge" not in probe
     assert "merger" not in probe
@@ -126,7 +127,10 @@ def test_new_topics_cover_the_missing_features():
     # R70: the four added topics say what their feature does.
     bridge = topic_text("Bridge")
     assert "Hugging Face" in bridge
-    assert "stella bridge" in bridge
+    # v0.44.0 (S58): the guide no longer points at the command
+    # line - the window steps in the same topic cover the flow.
+    assert "stella bridge" not in bridge
+    assert "command line" not in bridge
     checkpoints = topic_text("Checkpoints")
     assert "Resume from selected" in checkpoints
     assert "Prune" in checkpoints

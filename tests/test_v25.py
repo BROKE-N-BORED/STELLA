@@ -36,13 +36,23 @@ def run_cli(home, *args):
 @pytest.fixture()
 def window(qapp, seeded, settings):
     """The main window on the seeded store (one profile, one
-    project) — the same fixture test_gui.py uses, defined here so
-    this file stands alone."""
+    project), following the shared fixture pattern in
+    test_gui.py (v0.44.0, S72): the startup model-list refresh
+    settles before the test body runs (R17), and teardown waits
+    for every worker before closing (R74), so a worker can
+    never leak into the next test. Defined here so this file
+    stands alone."""
     from stella.gui import MainWindow
+    from test_gui import _wait_for_all_workers
 
     win = MainWindow(store=seeded, settings=settings)
     win.show()
+    qapp.processEvents()
+    if win._model_list_worker is not None:
+        win._model_list_worker.wait(5000)
+        qapp.processEvents()
     yield win
+    _wait_for_all_workers(win, qapp)
     win.close()
 
 

@@ -577,7 +577,30 @@ def dream_rows(
             timeout, silence_timeout=silence_timeout,
         )
     except (urllib.error.URLError, OSError, TimeoutError, ValueError) as exc:
-        return [], f"Ollama unreachable ({exc}). Dreaming skipped"
+        # v0.44.0 (S68): plain words only in the message the user
+        # sees and the cycle report saves - the raw library error
+        # (a urlopen string with an errno) goes to the debug log.
+        import logging as _logging
+
+        _logging.getLogger("stella.sleep").debug(
+            "dream generate failed: %r", exc
+        )
+        from .ollama import _is_timeout_error as _is_timeout
+
+        if _is_timeout(exc):
+            return [], (
+                "Ollama did not answer in time. Dreaming skipped"
+            )
+        if "connection refused" in str(exc).lower() or (
+            isinstance(exc, ConnectionError)
+        ):
+            return [], (
+                "Ollama is not answering on this PC. "
+                "Dreaming skipped"
+            )
+        return [], (
+            "Ollama could not be reached. Dreaming skipped"
+        )
     kept: list[dict] = []
     seen = set(exclude_hashes)
     unusable = 0
@@ -752,7 +775,12 @@ def replay_check(
         delta = round((old_after - old_before) / max(old_before, 1e-6), 4)
         if delta > threshold:
             status = "DEGRADED"
+    # v0.44.0 (S67): name the baseline the before loss used.
+    _prev_name = "base"
+    if prev is not None and (prev / "adapter_config.json").is_file():
+        _prev_name = prev.parent.name
     return {
+        "prev_adapter": _prev_name,
         "old_loss_before": old_before,
         "old_loss_after": old_after,
         "new_loss": new_after,
@@ -855,6 +883,24 @@ def _find_unfinished_cycle(
     return best
 
 
+
+def _find_prev_adapter(store, profile, project, cycle_no):
+    """The replay check's "before" adapter (v0.44.0, S67): the
+    newest surviving earlier cycle's adapter, falling back past
+    a deleted or pruned predecessor instead of silently
+    measuring against the bare base. Returns (path or None,
+    baseline name: "cycle-N" or "base")."""
+    if cycle_no > 1:
+        for earlier in range(cycle_no - 1, 0, -1):
+            prev_dir = (
+                sleep_dir(store, profile, project)
+                / f"cycle-{earlier}" / "adapter"
+            )
+            if (prev_dir / "adapter_config.json").is_file():
+                return prev_dir, f"cycle-{earlier}"
+    return None, "base"
+
+
 def sleep_project(
     store: Store,
     profile: str,
@@ -937,6 +983,21 @@ def sleep_project(
                 "requested": dreamed_count,
             }
         resumed = True
+        # v0.44.0 (S66): a resume keeps the cycle as it started -
+        # dreaming was a fresh-cycle choice. Say so in one plain
+        # line instead of silently ignoring --dream.
+        if dream and not dreamed_hashes:
+            emit(
+                {
+                    "type": "note",
+                    "message": (
+                        "This sleep cycle was started without "
+                        "dreaming, so it finishes as it started. "
+                        "To sleep with dreaming, delete this cycle "
+                        "and run sleep again with --dream."
+                    ),
+                }
+            )
     else:
         # Fresh cycle: which rows are new?
         if rows_path is not None:
@@ -1151,11 +1212,9 @@ def sleep_project(
 
         # Replay check: one model at a time, old then new.
         emit({"type": "replay", "cycle": cycle_no})
-        prev_adapter = None
-        if cycle_no > 1:
-            prev_dir = sleep_dir(store, profile, project) / f"cycle-{cycle_no - 1}" / "adapter"
-            if (prev_dir / "adapter_config.json").is_file():
-                prev_adapter = prev_dir
+        prev_adapter, prev_baseline = _find_prev_adapter(
+            store, profile, project, cycle_no
+        )
         old_val = [
             _example_from_messages(ex["messages"])
             for ex in manifest["old_val_rows"]
@@ -1198,6 +1257,9 @@ def sleep_project(
             # v0.38.0 (N68): the partial-loss disclosure, saved
             # with the numbers it describes.
             "loss_note": replay.get("loss_note"),
+            # v0.44.0 (S67): which adapter the "before" loss was
+            # measured against ("cycle-N" or "base").
+            "prev_adapter": prev_baseline,
             "new_val_in_sample": in_sample,
             "rank": sleep_rank,
             "trainable_params": summary["trainable_params"],
@@ -1249,10 +1311,28 @@ def sleep_status(store: Store, profile: str, project: str) -> dict:
     # plus the total, so the CLI and the window can show what
     # sleep costs.
     cycles = list_sleep_cycles(store, profile, project)
+    # v0.44.0 (S66): an interrupted cycle waiting to resume is
+    # part of the status - it used to be invisible here.
+    unfinished_info = None
+    _unf = _find_unfinished_cycle(store, profile, project)
+    if _unf is not None:
+        _no, _dir = _unf
+        _rows = 0
+        for _name in ("train_rows.jsonl", "val_rows.jsonl"):
+            try:
+                _rows += len(
+                    (_dir / _name).read_text(
+                        encoding="utf-8"
+                    ).splitlines()
+                )
+            except OSError:
+                pass
+        unfinished_info = {"cycle": _no, "rows": _rows}
     return {
         "profile": profile,
         "project": project,
         "cycles": cycles,
+        "unfinished_cycle": unfinished_info,
         "unhealed_cycles": manifest.get("unhealed_cycles", []),
         "slept_rows": len(slept),
         "dreamed_rows": len(manifest["dreamed_hashes"]),

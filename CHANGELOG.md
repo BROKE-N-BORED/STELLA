@@ -1,5 +1,101 @@
 # Changelog
 
+## v0.44.0 - 2026-12-23
+
+The final P3 batch (S55 to S72) of the review finish run
+from the full product review of 2026-12-22: eighteen small
+places where a screen opened as a wall, a word went
+unexplained, a message named the wrong cause, an internal
+name reached the user, or the shipped paperwork carried
+working papers. With this batch the review list is closed:
+72 of 72 tasks done. No capability is removed; each fix
+makes an existing promise true.
+
+- Settings opens with its five sections folded except the
+  first, as a short list of topics; every section still
+  opens with one click and keeps everything inside it.
+- The How it is going card no longer shows the unexplained
+  word "Epoch": it reads "Round N through your examples",
+  one round being one pass through all the examples.
+- On a first run (fewer than two profiles), the Filter
+  box, the All roles picker and the sort picker no longer
+  sit above an empty list; the row appears on its own when
+  the second profile is created.
+- The guide's Bridge and Governing seats topics no longer
+  mention the command line; the guide no longer states
+  "This PC has 8 GB" as a fact about the reader's PC; and
+  the guide and README give the refusal-probe counts by
+  role (24 governing, 12 utility/vision/all-rounder, 18
+  fallback) instead of one number for every model.
+- Ollama's chat paths separate a timeout from a dead
+  server: a slow Ollama now reads "Ollama is running but
+  did not answer in time. The model may still be loading,
+  or the PC is busy. Try again, or pick a smaller model."
+  A dead server keeps the not-answering wording.
+- Plan approval reads the user's sentence as meant: a
+  question about a pending plan keeps the plan, answers
+  the question, and says the plan is still waiting; "sure
+  thing" and "sounds good" approve; "ok later" defers the
+  plan instead of refusing it. The N10 cases are unchanged.
+- The chat-model picker offers "Other model name..." for
+  Groq and Gemini, backed by a small text field and stored
+  like every other chat pick, so a model newer than the
+  curated lists can be picked in the window and is used
+  for the conversation. The curated lists stay the default.
+- The install receipt no longer tells the user to send it
+  to a person the product never introduces; it says to
+  send it to whoever is helping with the install.
+- install.sh's broken-environment error leads with the
+  file-manager steps (open the Stella folder, show hidden
+  files if needed, delete the .venv folder), with the
+  terminal form second.
+- install.sh deletes the desktop training icon copy when
+  rewriting its Exec fails, instead of leaving a broken
+  icon behind; and a desktop icon is claimed in the success
+  message only when the copy landed and, where gio exists,
+  the trust call succeeded - otherwise the plainer line
+  (open from the app menu; the desktop copy may ask you to
+  allow launching) is printed. Same treatment both icons.
+- probe-results and the probe gate validate the refusal
+  rates as finite numbers where the totals are validated:
+  a damaged result fails closed with the incomplete-result
+  wording instead of a raw error, and an informational
+  result with a missing total is named instead of printed
+  as 0/0.
+- An interrupted sleep cycle is visible: sleep-status
+  reports it (cycle number, saved rows, "run sleep to
+  resume"), and resuming with --dream a cycle that started
+  without dreaming prints one plain line saying the cycle
+  finishes as it started and how to start over with
+  dreaming. Resume behaviour and dreaming are unchanged.
+- The replay check falls back to the newest surviving
+  earlier cycle's adapter when the immediate predecessor
+  is gone, and the baseline used (for example cycle-2, or
+  base) is recorded in the cycle report and named on the
+  replay line.
+- A skipped dream maps its failure to plain words
+  (connection refused: "Ollama is not answering on this
+  PC"); the raw library error goes to the debug log only.
+  The plain wording appears in the terminal and in the
+  saved cycle report.
+- The release zip's docs folder now holds only FORMAT.md;
+  the audit, review and task-list working papers stay in
+  the repository, out of the zip. The README Status log
+  reads newest-first in version order again (v0.39.0 and
+  v0.38.0 were swapped).
+- pytest.ini's per-test timeout carries a re-measured
+  basis from this run, and the CI jobs carry explicit
+  timeout-minutes bounds instead of the platform default.
+- CI publishes a per-module coverage report (with
+  subprocess coverage, so subprocess-tested modules count
+  truthfully) as a build artefact. Report first: there is
+  no coverage gate.
+- tests/test_v25.py and tests/test_v26.py use the shared
+  window fixture pattern (startup model-list settle plus
+  the worker wait on teardown), and their docstrings say
+  what the fixture actually does.
+
+
 ## v0.43.0 - 2026-12-23
 
 The P3 batch (S38 to S54) of the review finish run from the

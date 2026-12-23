@@ -104,6 +104,9 @@ JUST_DO_IT_TRIGGERS = ("just do it", "do the whole thing", "go ahead")
 PLAN_APPROVALS = {
     "go ahead", "go", "yes", "ok", "okay", "run it", "do it",
     "go for it", "sure", "just do it", "do the whole thing",
+    # v0.44.0 (S60): common ways of saying yes that the exact
+    # match used to miss, so the plan silently dropped.
+    "sure thing", "sounds good",
 }
 PLAN_REFUSALS = {
     "no", "cancel", "stop", "never mind", "don't", "do not",
@@ -149,6 +152,40 @@ def _is_approval(cleaned: str) -> bool:
     if cleaned in PLAN_APPROVALS:
         return True
     return cleaned.startswith("go ahead ") or cleaned.startswith("yes ")
+
+
+# v0.44.0 (S60): a question about a pending plan is neither an
+# approval nor a refusal - the plan stays waiting while the
+# question is answered. A message counts as a question when it
+# ends with a question mark or opens with a question word.
+_QUESTION_STARTERS = frozenset({
+    "how", "what", "why", "when", "where", "which", "who",
+    "can", "could", "would", "should", "is", "are", "do",
+    "does", "did",
+})
+
+
+def _is_question(cleaned: str) -> bool:
+    if cleaned.rstrip().endswith("?"):
+        return True
+    words = cleaned.replace(",", " ").split()
+    if bool(words) and words[0].strip(".,!?'\"") in _QUESTION_STARTERS:
+        return True
+    # "yes tell me how the plan works first" asks for an
+    # explanation, it does not approve anything (S60's probe).
+    return " tell me " in f" {cleaned} " or " explain " in f" {cleaned} "
+
+
+# v0.44.0 (S60): "ok later" and its kin defer the plan - they do
+# not refuse it. The plan stays waiting for a later yes.
+_PLAN_DEFERRALS = {
+    "ok later", "okay later", "later", "later please",
+    "not now", "not yet", "do it later",
+}
+
+
+def _is_deferral(cleaned: str) -> bool:
+    return cleaned.strip(".,!") in _PLAN_DEFERRALS
 
 
 def _is_refusal(cleaned: str) -> bool:
@@ -951,8 +988,32 @@ class ChatAgent:
         # from zero, and _model_call adds each of its calls.
         self.last_usage = {}
         cleaned = user_text.strip().lower()
+        plan_waiting_note = False
         if self._pending_plan is not None:
-            if _is_refusal(cleaned):
+            if _is_deferral(cleaned):
+                # v0.44.0 (S60): a deferral keeps the plan - it
+                # is not the "I will not do that" a refusal gets.
+                self._history.append(
+                    {"role": "user", "content": user_text}
+                )
+                reply = (
+                    "Okay, we will leave the plan for later. The "
+                    "plan is still waiting: say go ahead when you "
+                    "want it to run."
+                )
+                self._history.append(
+                    {"role": "assistant", "content": reply}
+                )
+                return reply
+            elif _is_question(cleaned):
+                # v0.44.0 (S60): a question keeps the plan too.
+                # The question is answered normally below, and
+                # the reply says the plan is still waiting.
+                plan_waiting_note = True
+                self._history.append(
+                    {"role": "user", "content": user_text}
+                )
+            elif _is_refusal(cleaned):
                 self._pending_plan = None
                 self._history.append(
                     {"role": "user", "content": user_text}
@@ -979,7 +1040,7 @@ class ChatAgent:
                         + "; ".join(plan)
                     ),
                 })
-            else:
+            elif not plan_waiting_note:
                 # Any other message drops the plan and is handled
                 # normally: the plan was for the old request.
                 self._pending_plan = None
@@ -1019,6 +1080,16 @@ class ChatAgent:
             "rather than running away with your PC. Tell me what to do "
             "next, and I will carry on."
         )
+
+        def _with_plan_waiting_note(text: str) -> str:
+            """v0.44.0 (S60): a question turn keeps the pending
+            plan, and its reply says so."""
+            if not plan_waiting_note:
+                return text
+            note = "The plan is still waiting: say go ahead when you want it to run."
+            if note in text:
+                return text
+            return text.rstrip() + "\n\n" + note
 
         def _with_failure_note(text: str) -> str:
             """The failed-step note, appended on EVERY exit
@@ -1133,6 +1204,7 @@ class ChatAgent:
                             )
                         )
                     reply = _with_failure_note(reply)
+                    reply = _with_plan_waiting_note(reply)
                     self._history.append({"role": "assistant", "content": reply})
                     return reply
                 if plain and not self._last_call_streamed:

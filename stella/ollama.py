@@ -673,6 +673,15 @@ def chat_stream(
             + (f": {scrub_error_text(detail)[:200]}" if detail else "")
         ) from exc
     except (urllib.error.URLError, OSError, TimeoutError) as exc:
+        # v0.44.0 (S59): a timeout is not a dead server - Ollama
+        # is running but slow (loading, or the PC is busy), and
+        # the words must not send the user to restart it.
+        if _is_timeout_error(exc):
+            raise OllamaError(
+                "Ollama is running but did not answer in time. "
+            "The model may still be loading, or the PC is busy. "
+            "Try again, or pick a smaller model."
+            ) from exc
         raise OllamaError(
             "Ollama is not answering. Start Ollama and try again."
         ) from exc
@@ -732,6 +741,15 @@ def chat(
             + (f": {scrub_error_text(detail)[:200]}" if detail else "")
         ) from exc
     except (urllib.error.URLError, OSError, TimeoutError) as exc:
+        # v0.44.0 (S59): a timeout is not a dead server - Ollama
+        # is running but slow (loading, or the PC is busy), and
+        # the words must not send the user to restart it.
+        if _is_timeout_error(exc):
+            raise OllamaError(
+                "Ollama is running but did not answer in time. "
+            "The model may still be loading, or the PC is busy. "
+            "Try again, or pick a smaller model."
+            ) from exc
         raise OllamaError(
             "Ollama is not answering. Start Ollama and try again."
         ) from exc

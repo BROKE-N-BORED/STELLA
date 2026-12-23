@@ -1,6 +1,6 @@
 # STELLA review task list, 2026-12-22 (review 3, build v0.39.0)
 
-Status: 54 of 72 tasks are DONE (S1-S54, in v0.40.0-v0.43.0); 18 tasks are OPEN.
+Status: 72 of 72 tasks are DONE (S1-S72, in v0.40.0-v0.44.0); 0 tasks are OPEN.
 Source: 83 findings from the nine area audits of 2026-12-22, folded into
 72 tasks (11 findings folded into a sibling task that fixes the same
 defect). Every task states how it preserves Stella's purpose and
@@ -444,6 +444,7 @@ Purpose: the dataset, its storage and its editing are untouched; only the header
 
 ## S55 (P3): The Settings window opens with every section already unfolded
 Covers: GUI-F7.
+Status: DONE in v0.44.0.
 Problem: on open, all five Settings sections are expanded (gui.py:3490-3594; screenshots 14 and 15), making one long scroll with three sets of key fields on first view. The collapsible sections exist but do no work.
 Fix: open Settings with the sections collapsed except the first, like a contents list; each section still opens with one click and keeps everything inside it.
 Done when: Settings opens as a short list of five topics.
@@ -451,6 +452,7 @@ Purpose: every setting stays in the same window in the same section; only the st
 
 ## S56 (P3): Epoch is shown on the main screen and never explained
 Covers: GUI-F8.
+Status: DONE in v0.44.0.
 Problem: the How it is going card shows "Epoch: not started" (gui.py:5747, updated at 7676). The design brief names the live stats the user watches: loss, speed, RAM, progress. Epoch is a fifth word with no label, tooltip or help line saying what one is.
 Fix: either drop the epoch readout, or rename it in plain words with its total, for example "Round 2 of 5 through your examples".
 Done when: the card carries no unexplained word.
@@ -458,6 +460,7 @@ Purpose: training and its progress reporting stay; only one unexplained word is 
 
 ## S57 (P3): First run shows list controls for a list that does not exist yet
 Covers: GUI-F11.
+Status: DONE in v0.44.0.
 Problem: with zero profiles, the left pane still shows the Filter profiles box, the All roles picker and the Name sort picker above an empty list (screenshot 01), and the bottom line repeats what the First steps panel already says.
 Fix: hide the filter and sort row until at least two profiles exist, and let it appear on its own when the second profile is created.
 Done when: the first-run screen shows only what can be used, and the controls appear with the second profile.
@@ -465,6 +468,7 @@ Purpose: filtering and sorting stay fully available for every list that can use 
 
 ## S58 (P3): The guide and README state things the product does not do
 Covers: GUI-F9, GUI-F10, SP-F4.
+Status: DONE in v0.44.0.
 Problem: three text defects in the teaching surfaces. (a) The How to Use Bridge and Training topics mention using the command line (howto.py:134, 366), a path that does not exist for the no-terminal user the guide serves. (b) The guide states "This PC has 8 GB" as a fact about the reader's PC (howto.py:102, 222); Stella measures the machine everywhere else, and on any other PC the number is wrong. (c) How to Use and the README say the probe runs 18 prompts by default (howto.py, README.md:564-565), but utility, vision and all-rounder profiles run their own 12-prompt sets; 18 is only the fallback for a role with no set of its own.
 Fix: delete the command line sentences from the guide topics (the flows are fully covered by the window steps in the same topics); make the memory wording number-free or fill in the measured number when the topic is shown; state the probe counts by role (24 governing, 12 utility/vision/all-rounder, 18 fallback) in both texts.
 Done when: every claim in the two named topics and the probe count lines matches the shipped behaviour.
@@ -472,6 +476,7 @@ Purpose: docs only; the features, the fit check and the probe sets themselves ar
 
 ## S59 (P3): A slow Ollama is reported as not answering
 Covers: CH-F7.
+Status: DONE in v0.44.0.
 Problem: ollama.py's chat paths turn every URLError, OSError and TimeoutError into "Ollama is not answering. Start Ollama and try again." Proven live: against a running but loaded Ollama, list_models answered in the same process while the first chat call timed out at 120 s and produced that message. The user is told to start a program that is already running.
 Fix: separate the timeout case from the connection case, for example: "Ollama is running but did not answer in time. The model may still be loading, or the PC is busy. Try again, or pick a smaller model."
 Done when: a timeout produces the slow wording and a dead server still produces the not-answering wording.
@@ -479,6 +484,7 @@ Purpose: same failure, same next steps; the words stop sending the user to resta
 
 ## S60 (P3): Plan approval wording misfires at the edges both ways
 Covers: CH-F8.
+Status: DONE in v0.44.0.
 Problem: _is_approval accepts any message starting with "yes " that has no negation word, so "yes tell me how the plan works first" approves and runs the whole plan. PLAN_APPROVALS is exact-match, so "sure thing" is not an approval and the pending plan silently drops. "ok later" is classified as a refusal ("Okay, I will not do that") when the user asked to defer. The named N10 cases all behave; the edges do not.
 Fix: for a pending plan, treat a message that is a question as neither approval nor refusal: keep the plan and answer the question, saying the plan is still waiting. Add common approval phrasings ("sure thing", "sounds good") to the exact-match set.
 Done when: the three probes above behave as the user meant, and the N10 cases still pass.
@@ -486,6 +492,7 @@ Purpose: the plan-first gate stays; it reads the user's sentence the way the use
 
 ## S61 (P3): The chat-model picker cannot offer models beyond the curated lists
 Covers: CH-F9.
+Status: DONE in v0.44.0.
 Problem: the provider layer accepts any model name, but the picker data is exactly the curated lists and Settings has a free-text model field only for Custom. When a provider ships a new model, window users wait for a Stella release to use it for chat, although the call code would accept the name today. The CLI can already pass any name.
 Fix: add an "Other model name..." entry per keyed provider in the picker, backed by a small text field, stored the same way the Custom model name is.
 Done when: a window user can pick a non-curated Groq or Gemini model for chat and it is used for the conversation.
@@ -493,6 +500,7 @@ Purpose: the curated list stays the default guidance; the picker stops being a c
 
 ## S62 (P3): The install receipt tells the user to send it to Arlo
 Covers: IN-F4.
+Status: DONE in v0.44.0.
 Problem: every install receipt carries "Send this file to Arlo when an install breaks" (stella/install.py:220-221). Nothing in the README or the guide introduces an Arlo, gives a contact, or explains who that is. It is an internal development name in a live user-facing instruction, at the exact moment an install is broken.
 Fix: change the receipt header to plain words with no name, for example "Send this file to whoever is helping you with the install", or drop the send instruction and keep the factual description of what the file records.
 Done when: no receipt names a person the product never introduces.
@@ -500,6 +508,7 @@ Purpose: the receipt keeps every version, path and timestamp it records today; o
 
 ## S63 (P3): The broken-venv install error tells a no-terminal user to fix it with rm -rf
 Covers: IN-F9.
+Status: DONE in v0.44.0.
 Problem: when .venv exists but is not a working environment, install.sh:86-90 says "remove it (rm -rf $DIR/.venv), then double-click Install Stella again". Deleting a folder is a file-manager action the user can do by clicking; the message gives only the terminal form, with a long spaced path to type exactly.
 Fix: name the file-manager step first (open the Stella folder, show hidden files if needed, delete the .venv folder inside it), with the rm form second for terminal users.
 Done when: the error's first instruction is one the user can do by clicking.
@@ -507,6 +516,7 @@ Purpose: the same folder is removed and the same reinstall follows; only the ins
 
 ## S64 (P3): Install can leave a broken desktop icon behind, and claims the desktop icon works before the trust step is checked
 Covers: IN-F6, IN-F7.
+Status: DONE in v0.44.0.
 Problem: (a) If rewriting the desktop training icon's Exec fails, install.sh:258-275 warns but leaves the copy in place; the unrewritten copy cannot run (the %k problem the code's own comment describes), so a broken icon sits on the desktop. (b) The main desktop icon's success claim is set when the copy lands (install.sh:234-241), while the gio trust call that makes double-clicking work on Cinnamon/Nemo is allowed to fail silently, so the message can promise a working desktop icon that refuses as untrusted. (The gio failure itself in this VM is a filesystem quirk; the untied claim is the finding.)
 Fix: on rewrite failure, delete the desktop copy the same run just created and keep the warning (matching the installer's own rule for the main launcher). Set the desktop success claim only when the copy landed and, where gio exists, the trust call succeeded; otherwise print the plainer line (open Stella from the app menu; the desktop copy may ask you to allow launching). Same treatment for the training icon block.
 Done when: a failed rewrite leaves no icon behind, and the success message only claims a desktop icon that was actually trusted.
@@ -514,6 +524,7 @@ Purpose: install writes the same files; only the leftover and the claim become h
 
 ## S65 (P3): A damaged probe result crashes probe-results, and informational results print a misleading 0/0
 Covers: SP-F3.
+Status: DONE in v0.44.0.
 Problem: a result file with a non-numeric rate ("rate": "0.0") made probe-results print the counts line then fail with the raw error "unsupported operand type(s) for -: 'float' and 'str'" (the subtraction in probe_gate validates totals but never the rates). An informational result whose after side has no total printed "Refusals: 0/12 before, 0/0 after (change +0%)" and exited 0, because cmd_probe_results only calls probe_gate for gate-mode results.
 Fix: validate the rates as finite numbers in the same place the totals are validated, failing closed with the existing incomplete-result wording; and run the same completeness check for informational results in probe-results (report only, no verdict), so a missing total is named instead of printed as 0/0.
 Done when: both probes produce the plain incomplete-result wording and no raw error.
@@ -521,6 +532,7 @@ Purpose: the probe and its saved evidence stay exactly as capable; only the repo
 
 ## S66 (P3): An interrupted sleep cycle is invisible: resume ignores --dream silently and sleep-status never mentions it
 Covers: SP-F5, SP-F6.
+Status: DONE in v0.44.0.
 Problem: a cycle stopped at the dependency gate leaves its rows and input file on disk and the next run resumes it, but (a) passing --dream on the resume is silently ignored, because the dream block exists only in the fresh-cycle branch (sleep.py, sleep_project resume branch), and (b) sleep-status prints "No sleep cycles yet" and never mentions the waiting cycle, because sleep_status (from sleep.py:1228) never calls the unfinished-cycle finder that sleep_project uses.
 Fix: on a resume where --dream was passed but the saved cycle has no dreamed rows, print one plain line saying the cycle finishes as it started and how to start over with dreaming; and have sleep_status report an unfinished cycle when one exists (cycle number, row count, "interrupted, run sleep to resume"), printed by the CLI.
 Done when: both probes surface the waiting cycle and the dream choice honestly.
@@ -528,6 +540,7 @@ Purpose: status and resume reporting only; sleep's resume behaviour and dreaming
 
 ## S67 (P3): The replay check silently changes its before baseline when the previous cycle is gone
 Covers: SP-F7.
+Status: DONE in v0.44.0.
 Problem: the previous adapter is looked up only at cycle N-1 (sleep.py, sleep_project replay section). If that cycle was deleted or pruned (both normal, offered actions), the check measures "before" on the bare base model instead of the last surviving sleep adapter, and the cycle report never records which baseline produced old_loss_before. Two reports with the same numbers can be measuring different baselines.
 Fix: fall back to the newest surviving earlier cycle's adapter when the immediate predecessor is missing, and record the baseline used (for example prev_adapter: "cycle-2" or "base") in the cycle report and the replay line.
 Done when: after deleting a middle cycle, the next cycle's replay verdict names its baseline and uses the newest surviving adapter.
@@ -535,6 +548,7 @@ Purpose: the replay check keeps guarding against forgetting, and its verdict bec
 
 ## S68 (P3): The dreaming-skipped message leaks a raw library error
 Covers: SP-F8.
+Status: DONE in v0.44.0.
 Problem: dream_rows builds its skip reason with the raw exception text, producing "Ollama unreachable (<urlopen error [Errno 111] Connection refused>). Dreaming skipped", printed by the CLI and saved into the cycle report. The README promises dreaming is "skipped with a plain message" when Ollama is down.
 Fix: map the common failures to plain words (connection refused: "Ollama is not answering on this PC"; timeouts and silence keep their existing plain phrasing) and keep the raw error for the debug log only.
 Done when: the dead-address probe produces a plain-words skip reason in the terminal and in the saved report.
@@ -542,6 +556,7 @@ Purpose: dreaming works exactly as before; only the wording of its skip message 
 
 ## S69 (P3): The shipped docs folder is mostly internal audit history, and the README status log reads out of order
 Covers: SP-F9.
+Status: DONE in v0.44.0.
 Problem: docs/ in the shipped tree holds 32 files, of which two are product documents (FORMAT.md, and a dated internal design brief). The other 30 are internal working papers from November: audit reports, review documents and task lists, including old verdicts about defects long fixed, with no signpost to FORMAT.md or the built-in How to Use. Companion point: the README Status log prints the v0.39.0 entry before v0.38.0, so the version history reads out of order at the current release.
 Fix: ship only FORMAT.md (and any genuinely user-facing doc) in the release tree's docs/ folder; keep the audit and task-list files in the repo's history, out of the zip. Swap the two README Status entries into version order while there.
 Done when: the shipped zip's docs/ holds only product documents, and the README status log reads newest-first in order.
@@ -549,6 +564,7 @@ Purpose: no product function changes; the docs that teach the real product (FORM
 
 ## S70 (P3): The pytest timeout is very loose and CI has no job-level backstop
 Covers: TS-F6.
+Status: DONE in v0.44.0.
 Problem: pytest.ini sets timeout = 300 (about 25 times the slowest legitimate test measured at v0.29.0), its own comment promises a re-measurement that is not recorded since, and no test checks the timeout against a measured slowest test. A hang inside a C-level Qt call may not be interruptible by the signal method, and ci.yml sets no timeout-minutes, so the backstop is GitHub's 6 hour default.
 Fix: re-measure the slowest legitimate tests on a full-stack run, record the number in pytest.ini as the comment promises, consider a tighter per-test timeout with the measured margin, and set an explicit timeout-minutes on the CI jobs (for example 60).
 Done when: the ini carries a current measured basis and a hung CI job fails within the stated bound.
@@ -556,6 +572,7 @@ Purpose: changes only how fast a hung run reports; no test, assertion or product
 
 ## S71 (P3): There is no coverage measurement anywhere, and the obvious measurement is blind to subprocess tests
 Covers: TS-F7.
+Status: DONE in v0.44.0.
 Problem: nothing in the shipped tooling (ci.yml, run_tests.sh, pytest.ini, requirements) measures coverage. When this review measured it, the two most subprocess-tested modules (cli.py, install.py) looked like the worst-covered in the product while being among the most tested in behaviour, so no trustworthy number exists with the current setup, and thin spots stay invisible between audits.
 Fix: add a coverage run to CI with subprocess coverage enabled, publish the per-module report as a CI artefact, and only consider a gate after one release of watching the honest numbers. Report first, gate later.
 Done when: CI publishes a per-module coverage report that counts subprocess tests truthfully.
@@ -563,6 +580,7 @@ Purpose: measurement only; it deletes, loosens and changes nothing in the suite 
 
 ## S72 (P3): Two version test files kept an old, weaker window fixture
 Covers: TS-F8.
+Status: DONE in v0.44.0.
 Problem: test_v25.py:32-41 and test_v26.py:42-51 define a window fixture whose whole teardown is win.close(), with no startup model-list settle and no worker wait, while their docstrings say "the same fixture test_gui.py uses". The shared fixture carries both fixes (R17 settle, R74 teardown wait) because a bare close can be ignored while a job runs and leak a worker into the next test. Exposure today is small (1 and 3 tests, none starts a job); it is an isolation hazard waiting for the first job-starting test in those files, plus a docstring that misdescribes the fixture.
 Fix: bring the v25 and v26 fixtures up to the shared pattern (or import the shared fixture), and correct the docstrings either way.
 Done when: both files use the shared settle and teardown behaviour and their docstrings tell the truth.

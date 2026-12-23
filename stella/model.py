@@ -32,7 +32,7 @@ from pathlib import Path
 from .autoconfig import compute_settings, measure_pc
 from .strengths import derived_role, derived_role_for_base_ref
 
-STELLA_VERSION = "0.43.0"
+STELLA_VERSION = "0.44.0"
 
 # Slug: lowercase letters, digits, dash, underscore. Must start alnum.
 # No dots, no slashes — a slug can never climb out of its directory.

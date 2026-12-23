@@ -217,8 +217,9 @@ def write_receipt(
     desktop_copy = desktop_dir(home) / "Stella.desktop"
     lines = [
         "# Stella install receipt. Written by install.sh (and updated by",
-        "# install-training.sh). Send this file to Arlo when an install",
-        "# breaks: it names the versions, the artifact paths, and the time.",
+        "# install-training.sh). Send this file to whoever is helping you",
+        "# with the install when an install breaks: it names the versions,",
+        "# the artifact paths, and the time.",
         f"stella_version: {stella_version}",
         f"installed_at: {installed_at}",
         f"updated_at: {now}",

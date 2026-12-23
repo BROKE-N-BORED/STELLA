@@ -2265,6 +2265,10 @@ def cmd_sleep(args) -> int:
             )
         elif kind == "dream_skipped":
             print(f"Dreaming skipped: {event['reason']}")
+        elif kind == "note":
+            # v0.44.0 (S66): a plain note from the cycle (a
+            # resume that cannot take up dreaming).
+            print(event.get("message", ""))
         elif kind == "step":
             # T172 --quiet: the per-step lines go silent.
             if quiet:
@@ -2299,6 +2303,10 @@ def cmd_sleep(args) -> int:
             if event.get("loss_note"):
                 # v0.38.0 (N68): a partial number says so.
                 line += f" ({event['loss_note']})"
+            if event.get("prev_adapter"):
+                # v0.44.0 (S67): the baseline the before loss
+                # was measured against, named on the line.
+                line += f" (before measured against {event['prev_adapter']})"
             print(line)
         elif kind == "paused":
             print(f"Paused at step {event['step']}. Run sleep again to resume.")
@@ -2352,6 +2360,9 @@ def cmd_sleep(args) -> int:
     print(f"  old loss: {_fmt_loss(report['old_loss_before'])} -> "
           f"{_fmt_loss(report['old_loss_after'])} ({delta_text})")
     print(f"  new loss: {_fmt_loss(report['new_loss'])}")
+    if report.get("prev_adapter"):
+        # v0.44.0 (S67): the saved baseline, on the summary too.
+        print(f"  before measured against: {report['prev_adapter']}")
     if report.get("loss_note"):
         # v0.38.0 (N68): the saved report's disclosure, printed.
         print(f"  Loss numbers {report['loss_note']}.")
@@ -2393,6 +2404,14 @@ def cmd_sleep_status(args) -> int:
         print(
             f"Sleep cycles use {_fmt_size(status.get('total_size_bytes') or 0)} "
             f"on disk ({len(cycles)} cycle{'s' if len(cycles) != 1 else ''})."
+        )
+    # v0.44.0 (S66): a waiting interrupted cycle is named, even
+    # when no finished cycle exists yet.
+    _unfinished = status.get("unfinished_cycle")
+    if _unfinished:
+        print(
+            f"cycle {_unfinished['cycle']}: interrupted, "
+            f"{_unfinished['rows']} rows saved, run sleep to resume."
         )
     # R8: a cycle whose input file is gone cannot be recovered —
     # say so plainly, with what happens next (its rows sleep again
@@ -2953,6 +2972,36 @@ def cmd_probe_results(args) -> int:
         return 0
     before = result.get("before") or {}
     after = result.get("after") or {}
+    if result.get("mode", "gate") == "informational":
+        # v0.44.0 (S65): informational results get the same
+        # completeness check the gate applies to its fields
+        # (report only, no verdict): a missing or non-numeric
+        # total or rate is named instead of printed as a
+        # misleading 0/0. (The gate's stale-set checks are a
+        # verdict concern and do not apply to a report.)
+        import math as _math
+
+        def _bad_field(side):
+            total = side.get("total")
+            rate = side.get("rate")
+            return (
+                not isinstance(total, int)
+                or isinstance(total, bool)
+                or total == 0
+                or not isinstance(rate, (int, float))
+                or isinstance(rate, bool)
+                or not _math.isfinite(rate)
+            )
+
+        _incomplete = _bad_field(before) or _bad_field(after)
+    else:
+        _incomplete = False
+    if _incomplete:
+        print(
+            "this probe result does not say how many prompts "
+            "ran, so it is incomplete. Run the probe again."
+        )
+        return 0
     print(
         f"Refusals: {before.get('refusals', 0)}/"
         f"{before.get('total', 0)} before, "

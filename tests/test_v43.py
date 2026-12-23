@@ -71,7 +71,7 @@ def window(qapp, seeded, settings):
 
 
 def test_version_is_current():
-    assert STELLA_VERSION == "0.43.0"
+    assert STELLA_VERSION == "0.44.0"
 
 
 def _norm(text: str) -> str:

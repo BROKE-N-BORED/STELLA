@@ -110,14 +110,16 @@ def test_readme_lists_all_commands():
 
 
 def test_readme_probe_counts_and_wording():
-    # R69: the README's prompt counts and probe wording match the
-    # code — 18 by default, 24 for a governing seat, and the LFM3
-    # proof probe is a gate (its role is fast), never called
-    # "informational".
+    # R69, updated v0.44.0 (S58): the README's prompt counts
+    # match the code, stated by role - 24 for a governing seat,
+    # 12 for utility/vision/all-rounder, 18 for a model whose
+    # job has no set of its own - and the LFM3 proof probe is
+    # a gate (its role is fast), never called "informational".
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "18 plainly benign prompts" in readme
-    assert "24 for a governing seat" in readme
-    assert "12 plainly benign prompts" not in readme
+    assert "24 plainly benign prompts" in readme
+    assert "for a governing seat" in readme
+    assert "12 for a" in readme
+    assert "utility, vision or all-rounder model, and 18" in readme
     assert "informational for LFM3" not in readme
     assert "For LFM3 this is\n  informational" not in readme
 

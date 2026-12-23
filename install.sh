@@ -86,8 +86,11 @@ if [ ! -x "$DIR/.venv/bin/python" ]; then
     rm -f "$VENV_ERR"
     if [ "$VENV_PREEXISTED" -eq 1 ]; then
       echo "Something is already at $DIR/.venv. If it is a broken" >&2
-      echo "leftover, remove it (rm -rf $DIR/.venv), then" >&2
-      echo "double-click Install Stella in this folder again, or run bash install.sh again." >&2
+      echo "leftover, delete it first: open the Stella folder in" >&2
+      echo "your file manager, show hidden files if you do not see" >&2
+      echo "it, and delete the .venv folder inside it (terminal" >&2
+      echo "users: rm -rf $DIR/.venv). Then double-click Install" >&2
+      echo "Stella in this folder again, or run bash install.sh again." >&2
     else
       echo "Fix that, then double-click Install Stella in this folder again, or run bash install.sh again from a terminal." >&2
     fi
@@ -232,12 +235,20 @@ DESKTOP_DIR="$(resolve_desktop_dir)"
 # copy is made executable AND marked trusted. The copy is claimed
 # in the success message only when it actually landed (T136).
 DESKTOP_OK=0
+DESKTOP_UNTRUSTED=0
 if [ -d "$DESKTOP_DIR" ]; then
   if cp "$HOME/.local/share/applications/stella.desktop" "$DESKTOP_DIR/Stella.desktop" 2>/dev/null; then
-    DESKTOP_OK=1
     chmod +x "$DESKTOP_DIR/Stella.desktop" 2>/dev/null || true
     if command -v gio >/dev/null 2>&1; then
-      gio set "$DESKTOP_DIR/Stella.desktop" metadata::trusted true 2>/dev/null || true
+      # v0.44.0 (S64): the success claim is set only when the
+      # trust call that makes double-clicking work succeeded.
+      if gio set "$DESKTOP_DIR/Stella.desktop" metadata::trusted true 2>/dev/null; then
+        DESKTOP_OK=1
+      else
+        DESKTOP_UNTRUSTED=1
+      fi
+    else
+      DESKTOP_OK=1
     fi
   fi
 fi
@@ -253,6 +264,7 @@ fi
 # tree copy keeps the portable %k form. The icon is claimed only
 # when the copy landed AND the Exec line was rewritten.
 TRAIN_DESKTOP_OK=0
+TRAIN_DESKTOP_UNTRUSTED=0
 if [ -d "$DESKTOP_DIR" ] && [ -f "$DIR/Install Training Stella.desktop" ]; then
   if cp "$DIR/Install Training Stella.desktop" "$DESKTOP_DIR/Install Stella Training.desktop" 2>/dev/null; then
     if "$DIR/.venv/bin/python" - "$DESKTOP_DIR/Install Stella Training.desktop" "$DIR/install_training_launcher.py" <<'PYEOF' 2>/dev/null; then
@@ -265,13 +277,23 @@ lines = [
 ]
 open(desktop_file, "w").write("\n".join(lines) + "\n")
 PYEOF
-      TRAIN_DESKTOP_OK=1
+      chmod +x "$DESKTOP_DIR/Install Stella Training.desktop" 2>/dev/null || true
+      if command -v gio >/dev/null 2>&1; then
+        # v0.44.0 (S64): same trust rule as the main icon.
+        if gio set "$DESKTOP_DIR/Install Stella Training.desktop" metadata::trusted true 2>/dev/null; then
+          TRAIN_DESKTOP_OK=1
+        else
+          TRAIN_DESKTOP_UNTRUSTED=1
+        fi
+      else
+        TRAIN_DESKTOP_OK=1
+      fi
     else
       echo "WARNING: could not point the desktop training icon at this install." >&2
-    fi
-    chmod +x "$DESKTOP_DIR/Install Stella Training.desktop" 2>/dev/null || true
-    if command -v gio >/dev/null 2>&1; then
-      gio set "$DESKTOP_DIR/Install Stella Training.desktop" metadata::trusted true 2>/dev/null || true
+      # v0.44.0 (S64): an unrewritten desktop copy cannot run -
+      # remove the copy this run just created, like the main
+      # launcher rule, instead of leaving a broken icon behind.
+      rm -f "$DESKTOP_DIR/Install Stella Training.desktop"
     fi
   fi
 fi
@@ -298,9 +320,13 @@ echo "Stella $STELLA_VERSION is installed."
 echo "Open it from the app menu (Stella)."
 if [ "$DESKTOP_OK" -eq 1 ]; then
   echo "Or double-click Stella on the desktop. No terminal needed."
+elif [ "$DESKTOP_UNTRUSTED" -eq 1 ]; then
+  echo "Open Stella from the app menu; the desktop copy may ask you to allow launching."
 fi
 if [ "$TRAIN_DESKTOP_OK" -eq 1 ]; then
   echo "Training installs from the desktop too (Install Stella Training)."
+elif [ "$TRAIN_DESKTOP_UNTRUSTED" -eq 1 ]; then
+  echo "Open Install Stella Training from the Stella folder; the desktop copy may ask you to allow launching."
 fi
 case ":$PATH:" in
   *":$HOME/.local/bin:"*)

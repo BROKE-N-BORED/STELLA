@@ -671,7 +671,9 @@ def test_sleep_dream_ollama_down_still_sleeps(need_torch, tmp_path):
     assert report["dreamed_rows"] == 0
     skipped = [e for e in events if e["type"] == "dream_skipped"]
     assert len(skipped) == 1
-    assert "unreachable" in skipped[0]["reason"]
+    # v0.44.0 (S68): plain words, no raw library error.
+    assert "not answering on this PC" in skipped[0]["reason"]
+    assert "urlopen" not in skipped[0]["reason"]
 
 
 def test_replay_verdict_with_canned_eval(need_torch, tmp_path, monkeypatch):
