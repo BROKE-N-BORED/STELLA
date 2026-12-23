@@ -1,3 +1,71 @@
+# STELLA v0.43.0 - Test Report
+
+The P3 batch (S38 to S54) of the review finish run from
+the full product review of 2026-12-22. Seventeen fixes,
+each making an existing promise true; no capability
+removed. The per-task record is in CHANGELOG.md.
+
+## Suite
+
+The runs below are the same 2,460 tests (the v0.42.0
+suite plus 46 new tests in tests/test_v43.py), run in
+chunks on the build machine (a single-process run of the
+whole suite OOMs on this VM; test_gui.py was run in three
+chunks by collected node id). A first combined run of the
+CLI/train/version chunk was killed by the machine
+(SIGTERM, no output) and was re-run as two smaller
+chunks, both green; the totals below are from the
+completed chunks.
+
+- Base suite: 2,386 passed, 74 skipped, 0 failed. Of the
+  74 skipped, 69 are training-stack tests skipped and did
+  not run on a base install - the count run_tests.sh
+  prints and requires separately (S7). The known
+  cancel-timing flake
+  (test_install_training_button_disabled_while_job_runs)
+  passed in its chunk this run and needed no A/B re-check.
+- Full-stack suite (CI train job): not re-measured locally
+  for this batch; the suite the CI train job runs is this
+  same suite with the training stack installed, and its
+  totals land with the CI run. The base totals above are
+  the local record for v0.43.0. 69 training-stack tests
+  skipped in the base run are the ones the full-stack run
+  exists to exercise.
+
+## What was verified beyond the suite
+
+- Every fix in the batch has a test that fails without it
+  (tests/test_v43.py, 46 tests), in the existing style:
+  subprocess probes for the --json usage error, the train
+  missing-profile wording, the three shared missing-adapter
+  refusals, and the combined prune-checkpoints line;
+  in-process probes for the bridge hint, the chat startup
+  model check, and the dry-run exit codes; fake-Hub probes
+  for the slow state; Modelfile byte-identity and
+  triple-quote probes; strengths-merge probes for the
+  unstamped-newer-card rule in both card shapes; OST speed
+  file probes; repo-profile role and strengths probes at
+  the store, the table, and the profile window; clone
+  notes probes; and offscreen window probes for the
+  spelled-out Ollama-down row state and the dataset file
+  name in the session header.
+- Five of the defects were also confirmed by hand against
+  the pre-fix build before any code changed: the --json
+  usage error printing no JSON (S38), train naming the
+  project when the profile was missing (S45), the null
+  bridge hint (S43), the two-line prune-checkpoints report
+  (S42), and the stray notes.md.1 in a fresh clone (S52).
+- Marker selection measured: -m gui selects 997 of 2,460
+  tests (was 951), -m "not gui" selects 1,463, and the two
+  sets add up to the whole suite with no window test in
+  the not-gui set.
+- Three existing tests were updated where the batch
+  changes what they pinned: the profile-row tag-health
+  marker test now expects the spelled-out Ollama-down
+  state (S53), and the two current-version pins in
+  tests/test_v41.py and tests/test_v42.py now read
+  0.43.0, as at every version bump.
+
 # STELLA v0.42.0 - Test Report
 
 The P2 second-half batch (S23 to S37) of the review finish

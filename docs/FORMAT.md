@@ -63,7 +63,7 @@ An unknown `kind` is refused as not a Stella export.
 
 ```json
 {
-  "stella_version": "0.42.0",
+  "stella_version": "0.43.0",
   "format": 1,
   "kind": "stella-export",
   "exported_at": "2026-11-14T11:00:00Z",

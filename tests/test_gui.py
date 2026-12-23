@@ -8476,9 +8476,12 @@ def test_tag_health_state_values():
 
 
 def test_profile_row_tag_health_markers(window, seed_models, seeded):
-    """T163: installed tags show a tick, removed tags a cross,
-    Ollama down a question mark, a tag-less profile 'no tag' —
-    from the cached model list, updating on refresh."""
+    """T163, updated by v0.43.0 (S53): installed tags show a
+    tick, removed tags a cross, Ollama down the words
+    '(not checked: Ollama is off)' (a bare question mark was
+    the old marker — nothing on screen explained it), a
+    tag-less profile 'no tag' — from the cached model list,
+    updating on refresh."""
     def row_text():
         return window.tree.topLevelItem(0).text(0)
 
@@ -8490,7 +8493,8 @@ def test_profile_row_tag_health_markers(window, seed_models, seeded):
     assert "\u2717" in row_text()
     seed_models([], ollama_up=False)
     window.refresh_tree()
-    assert "?" in row_text()
+    assert "(not checked: Ollama is off)" in row_text()
+    assert not row_text().rstrip().endswith("?")
     seeded.create_profile("notag")
     window.refresh_tree()
     texts = [

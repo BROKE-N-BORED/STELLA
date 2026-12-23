@@ -399,10 +399,10 @@ def estimate_export(
     store.get_project(profile, project)
     project_dir = store.project_dir(profile, project)
     if not (project_dir / "adapter" / "adapter_config.json").is_file():
-        raise StellaError(
-            f"project {project!r} has no trained adapter yet. "
-            "run training first, then export"
-        )
+        # v0.43.0 (S41): the shared missing-adapter sentence.
+        from .model import no_trained_adapter_message
+
+        raise StellaError(no_trained_adapter_message(profile, project))
     base_ref = prof.get("base_ref") or ""
     if not base_ref:
         raise StellaError(
@@ -782,7 +782,24 @@ def write_modelfile(
     registered; a double-quoted path was accepted too. The
     printed shell command still shlex-quotes its own paths
     (T101): that quoting is for the shell, not for Ollama.
+
+    v0.43.0 (S48): a system or template containing triple
+    quotes would break out of its quoted block and write
+    whatever followed as Modelfile lines of its own (a probe
+    value produced a second FROM line). No current caller
+    passes user text into these fields, so this was latent;
+    the writer now refuses such text in plain words instead
+    of escaping it into a form Ollama may read differently.
+    Ordinary exports are byte-identical.
     """
+    for field, value in (("system", system), ("template", template)):
+        if '"""' in value:
+            raise StellaError(
+                f"the {field} text contains triple quotes, "
+                "which would break out of its block in the "
+                "Modelfile. Remove the triple quotes and "
+                "export again."
+            )
     gguf_path = Path(gguf_path).expanduser().resolve()
     out_path = Path(out_path)
     lines = [f"FROM {gguf_path}"]
@@ -874,10 +891,11 @@ def export_gguf(
     else:
         adapter_dir = project_dir / "adapter"
         if not (adapter_dir / "adapter_config.json").is_file():
+            # v0.43.0 (S41): the shared missing-adapter sentence.
+            from .model import no_trained_adapter_message
+
             raise StellaError(
-                f"project {project!r} has no trained adapter yet. "
-                "run training first (stella train "
-                f"{profile} {project})"
+                no_trained_adapter_message(profile, project)
             )
     base_ref = prof.get("base_ref") or ""
     if not base_ref:

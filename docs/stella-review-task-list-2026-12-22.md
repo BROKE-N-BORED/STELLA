@@ -1,6 +1,6 @@
 # STELLA review task list, 2026-12-22 (review 3, build v0.39.0)
 
-Status: 37 of 72 tasks are DONE (S1-S37, in v0.40.0-v0.42.0); 35 tasks are OPEN.
+Status: 54 of 72 tasks are DONE (S1-S54, in v0.40.0-v0.43.0); 18 tasks are OPEN.
 Source: 83 findings from the nine area audits of 2026-12-22, folded into
 72 tasks (11 findings folded into a sibling task that fixes the same
 defect). Every task states how it preserves Stella's purpose and
@@ -308,6 +308,7 @@ Purpose: adds proof for the installer and the window look Stella already ships; 
 
 ## S38 (P3): Argument errors print no JSON document in --json mode
 Covers: CLI-F6.
+Status: DONE in v0.43.0.
 Problem: a script that passed --json gets a JSON document for every StellaError failure but raw usage text for a mistyped flag value (argparse raises before the JSON error handler can see it). Exit 2 is sane; only the document is missing.
 Fix: subclass the argument parser so that, when --json appears anywhere in the raw arguments, a usage error also prints {"ok": false, "error": ...} on stdout before exiting 2. Keep the usage text on stderr and the exit code at 2.
 Done when: stella --json profiles --bogus prints the JSON document on stdout and still exits 2.
@@ -315,6 +316,7 @@ Purpose: adds a script receipt for an existing failure; no command, flag or exit
 
 ## S39 (P3): Long-running commands' own help lists --json, which they then refuse
 Covers: CLI-F5.
+Status: DONE in v0.43.0.
 Problem: every subcommand help repeats the global flag list verbatim, so stella requant --help (and train, sleep, distill, export-gguf, pull-weights, chat) promises --json, which the command then refuses at run time. The refusal itself is plain and correct (the R52 gate); the top-level help explains the exception; the per-command help does not.
 Fix: in the seven refusing commands, drop --json from that command's option list or change its one line there to "not available on this command (it prints progress as it runs)". The gate and the refusal wording stay.
 Done when: no subcommand help offers a flag the command refuses.
@@ -322,6 +324,7 @@ Purpose: no flag is removed from any command that honours it; the help stops pro
 
 ## S40 (P3): create-project help states defaults the program does not use
 Covers: CLI-F7.
+Status: DONE in v0.43.0.
 Problem: the help states rank default 8 and max-seq-len default 1024, but a project created without the flags takes this PC's auto settings (rank 4, sequence 512 on the review VM), which is Stella working as designed. The help never mentions the per-PC picking.
 Fix: reword those two help lines to "default: picked for this PC (see stella pc-info)", or print the actual auto values in the help at build time.
 Done when: the help and the created record agree.
@@ -329,6 +332,7 @@ Purpose: training settings stay auto-picked per PC; only the words about them be
 
 ## S41 (P3): Three refusal messages for the same missing adapter use three different wordings
 Covers: CLI-F9.
+Status: DONE in v0.43.0.
 Problem: probe, export-gguf and export-adapter each refuse a missing adapter in a different sentence (one capitalised with a next step in words, one lower case with a command in brackets, one in between). This is the N47 wording parity area; the parity does not hold across these three.
 Fix: one shared sentence for the missing-adapter state, with the command to run, used by all three commands.
 Done when: the three commands refuse with the same sentence.
@@ -336,6 +340,7 @@ Purpose: wording only; every command keeps its own work.
 
 ## S42 (P3): prune-checkpoints reports 0 checkpoints and 2 folders left alone in the same breath
 Covers: CLI-F10.
+Status: DONE in v0.43.0.
 Problem: with two unfinished checkpoint folders present and no finished checkpoints, the output says "has 0 checkpoints; keeping 1 deletes nothing" and then "Left 2 recent unfinished checkpoint folders alone". Both lines are true and the protection is correct, but together they read as a contradiction, and neither says how much is on disk or when the protection ends.
 Fix: one combined line, for example "No finished checkpoints to prune. 2 unfinished checkpoint folders were left alone because they may still be saving." Behaviour, including the protection, stays.
 Done when: the same state produces one readable report.
@@ -343,6 +348,7 @@ Purpose: the cautious protection of a live save stays; only its report becomes r
 
 ## S43 (P3): bridge --json drops the guidance the plain answer gives
 Covers: CLI-F11.
+Status: DONE in v0.43.0.
 Problem: for an unknown tag, the plain bridge answer gives its most useful guidance (find the model, then the update-profile command), but the JSON document's hint field is null in exactly that case.
 Fix: fill hint with the same guidance text the plain path prints when suggestions are empty.
 Done when: the JSON and plain answers for an unknown tag carry the same next step.
@@ -350,6 +356,7 @@ Purpose: bridge keeps answering for every tag; the JSON answer becomes as comple
 
 ## S44 (P3): chat --model never checks the tag before the first message
 Covers: CLI-F12.
+Status: DONE in v0.43.0.
 Problem: with no --model, chat checks Ollama and fails in plain words; with an explicit bogus --model, no check happens before the loop starts, so a typo surfaces later as a model error mid-conversation.
 Fix: when --model is given for the Ollama provider, check the tag against the installed list once at startup and refuse in the same plain words the no-model path uses. Cloud provider paths are untouched.
 Done when: a bogus tag is refused at the door and a real tag starts chat as before.
@@ -357,6 +364,7 @@ Purpose: chat keeps every provider and the ask-which-model flow; one startup che
 
 ## S45 (P3): The train command names the wrong missing thing when the profile does not exist
 Covers: TE-F6.
+Status: DONE in v0.43.0.
 Problem: train ghost goodproj --dry-run answers "no project named 'goodproj' in profile 'ghost'" when the profile itself does not exist; cmd_train resolves the project (cli.py:1543-1546) before anything checks the profile. With --dataset passed, the same ghost profile is reported correctly, so the answer depends on the flags used.
 Fix: look up the profile first in cmd_train, so a missing profile says so, matching the T88 fix already made for the projects list.
 Done when: both flag forms name the missing profile.
@@ -364,6 +372,7 @@ Purpose: corrects an error message only; no command behaviour changes.
 
 ## S46 (P3): A dry run that says the run will not fit still exits 0
 Covers: TE-F7.
+Status: DONE in v0.43.0.
 Problem: exercised: a dry run printed "will not fit" and "This run will not fit right now" and exited 0. The JSON form carries fits: false, but a script or a tired user reading only the exit code can proceed straight into the real run.
 Fix: keep printing the full estimate, but exit 1 when fits is false in the plain text form as well (matching how the damaged-dataset dry run already exits 1), or print one explicit closing line stating the run would be refused as it stands. The first option is simpler.
 Done when: a not-fit dry run's exit code matches its own verdict.
@@ -371,6 +380,7 @@ Purpose: the dry run still trains nothing and reports the same numbers; only its
 
 ## S47 (P3): The hub lookup reports a slow Hugging Face as unreachable
 Covers: GX-F9.
+Status: DONE in v0.43.0.
 Problem: in one live session of six lookups, two ended "offline" after about 30 seconds while the Hub was plainly reachable throughout (hub_lookup.py:85 caps each request at 10 s; the 30 s total budget turns a slow rung into an offline verdict). The user is told to check a connection that is fine.
 Fix: when the budget runs out mid-search after at least one successful Hub response, report a "took too long" state with its own plain words (slow connection, try again) instead of the offline words.
 Done when: the slow case produces the slow wording, and a genuinely unreachable Hub still produces the offline wording.
@@ -378,6 +388,7 @@ Purpose: the lookup keeps its honest failure states; the slow case stops being m
 
 ## S48 (P3): write_modelfile does not guard system or template text against triple quotes (latent)
 Covers: GX-F10.
+Status: DONE in v0.43.0.
 Problem: gguf.py:790 writes TEMPLATE and SYSTEM values inside triple quotes with no escaping or rejection. A probe value containing triple quotes broke out of its block and produced a second FROM line. No current caller passes user text into these fields (both callers use the empty defaults), so this is latent, not live.
 Fix: refuse or escape a system or template containing triple quotes in write_modelfile, with a plain StellaError naming the problem.
 Done when: the probe value is refused in plain words and ordinary exports are byte-identical.
@@ -385,6 +396,7 @@ Purpose: the GGUF export keeps its exact function; its Modelfile writer stops be
 
 ## S49 (P3): In the strengths merge, a newer result with no timestamp never replaces an older timestamped one
 Covers: PP-F4.
+Status: DONE in v0.43.0.
 Problem: strengths_from_cards (report_cards.py:574-585) replaces a merged entry only when the new entry's stamp is not None and newer, so an unstamped newer result can never win. Probe: an old card (coding 95, timestamped) beat a newer card (coding 10, no timestamp) while the source line printed the newer card's date next to the older card's verdict. The same rule sits in the list-shape merge (lines 285-295).
 Fix: when stamps cannot decide, fall back to the card order list_report_cards already computed (newest first): the first card in that order carrying a template wins it, and the source line names the card the winning evidence came from. Timestamps break the decision only when both entries have one.
 Done when: the probe shows the newer card's verdict with its own date, and the N4 merge across a run is unchanged.
@@ -392,6 +404,7 @@ Purpose: the whole-run merge stays as designed; "newest" means the newest card S
 
 ## S50 (P3): A real OST speed result file is listed as a file Stella does not read
 Covers: PP-F6.
+Status: DONE in v0.43.0.
 Problem: a genuine OST speed result (template_score null, because speed runs carry no grade) parses as no card (report_cards.py:147-162), so attaching a whole OST run leaves the speed file listed as kind other with "Stored here. Stella does not read it.", the same words used for a random text file. Speed is deliberately never a strength; the label is the problem.
 Fix: recognise an OST-shaped file whose only template is ungraded as an OST card with its own plain line, for example "An OST speed test. Speed is not graded as a strength." It still contributes nothing to strengths.
 Done when: attaching a full real OST run lists every file truthfully, speed included.
@@ -399,6 +412,7 @@ Purpose: cards still inform strengths only through graded tests; the list simply
 
 ## S51 (P3): A profile made from a Hugging Face repo never gets strengths or a derived role
 Covers: PP-F7.
+Status: DONE in v0.43.0.
 Problem: role derivation reads only ollama_tag (model.py:845-846) and the window's strengths lookup reads only the tag (gui.py:2407-2408), so a repo profile for a model Stella knows well (base_ref LiquidAI/LFM3-1.7B) stores no role and shows "Not measured yet.", while its tag-named twin shows the full record. The governing-seat warning logic that keys off the derived role never engages for it either.
 Fix: when the tag is empty, run the same strengths and role lookup against base_ref, mapping a repo id to its table entry through the bridge and slug knowledge Stella already keeps.
 Done when: the repo profile shows the same Good at / Not good at lines and derived role as the tag profile for the same base model.
@@ -406,6 +420,7 @@ Purpose: a profile is one base model however it was named; the evidence and the 
 
 ## S52 (P3): A freshly cloned project contains a notes backup for notes nobody wrote
 Covers: PP-F8.
+Status: DONE in v0.43.0.
 Problem: clone_project finishes by calling write_notes (model.py:1532-1537), which rotates the starter notes.md that create_project just wrote into notes.md.1. Every clone is born with a backup of an auto-generated header, implying an edit history it does not have.
 Fix: write the clone's notes without the rotation (write the file directly, or skip the starter notes when a clone write is about to replace them).
 Done when: a fresh clone's folder holds notes.md and no notes.md.1, and real note edits still rotate as before.
@@ -413,6 +428,7 @@ Purpose: the clone's notes and the one-backup safety rule for real edits both st
 
 ## S53 (P3): Profile rows end with a bare question mark that nothing on screen explains
 Covers: GUI-F5.
+Status: DONE in v0.43.0.
 Problem: when Ollama is down, every profile row ends with " ?" (gui.py:254-260, applied at 6179). The meaning (the tag cannot be checked) exists only in the tooltip. For this user Ollama is closed most of the time, so the mystery mark is the normal state.
 Fix: spell it in words on the row, the way neighbouring states already do: for example "(not checked: Ollama is off)". Same check, same states.
 Done when: no bare symbol state remains on profile rows.
@@ -420,6 +436,7 @@ Purpose: the tag health check and all four states stay; only the down state gets
 
 ## S54 (P3): The session header shows the dataset as a full file path
 Covers: GUI-F6.
+Status: DONE in v0.43.0.
 Problem: the main screen's session header prints the raw stored dataset reference, a long machine path (gui.py:6797-6802), while the tree row for the same project shows just the file name.
 Fix: show the file name in the header; the full path stays in the tooltip and in the project window, where it can be edited.
 Done when: the header shows the short name the tree already uses.

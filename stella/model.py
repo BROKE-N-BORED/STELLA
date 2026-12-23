@@ -30,9 +30,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from .autoconfig import compute_settings, measure_pc
-from .strengths import derived_role
+from .strengths import derived_role, derived_role_for_base_ref
 
-STELLA_VERSION = "0.42.0"
+STELLA_VERSION = "0.43.0"
 
 # Slug: lowercase letters, digits, dash, underscore. Must start alnum.
 # No dots, no slashes — a slug can never climb out of its directory.
@@ -336,6 +336,19 @@ def slug_from_model(model: str) -> str:
         value = "profile"
     value = value[:MAX_SLUG_LEN].rstrip("-")
     return value or "profile"
+
+
+def no_trained_adapter_message(profile: str, project: str) -> str:
+    """The ONE sentence for a project with no trained adapter
+    yet (v0.43.0, S41): probe, export-gguf, and export-adapter
+    each refused that state in a different wording, so the same
+    missing thing read as three different problems. Every
+    command now refuses with this sentence, which names the
+    command that fixes it."""
+    return (
+        f"project {project!r} has no trained adapter yet. "
+        f"Train it first: stella train {profile} {project}"
+    )
 
 
 def metamorph_mode(data: dict) -> str:
@@ -838,13 +851,20 @@ class Store:
         display_name = _require_text(display_name, "display_name")
         role = _require_text(role, "role")
         ollama_tag = _require_text(ollama_tag, "ollama_tag")
+        base_ref = _require_text(base_ref, "base_ref")
         # v0.31.0: nobody assigns roles by hand anymore. A role
         # not given here is worked out from the model (the
         # strengths table); an explicitly given role still wins,
         # so the terminal and imports keep working as before.
+        # v0.43.0 (S51): a profile made from a Hugging Face repo
+        # (no tag) derives its role from the repo too, through
+        # the bridge map — the repo and the tag are the same
+        # base model, so the repo-named profile gets the same
+        # derived role its tag-named twin gets.
         if not role and ollama_tag:
             role = derived_role(ollama_tag)
-        base_ref = _require_text(base_ref, "base_ref")
+        elif not role and base_ref:
+            role = derived_role_for_base_ref(base_ref)
         processor = _require_text(processor, "processor")
         config = _require_config(config)
         dependencies = _require_dependencies(dependencies)
@@ -991,6 +1011,15 @@ class Store:
             )
         ):
             data["role"] = derived_role(fields["ollama_tag"])
+            if not fields["ollama_tag"]:
+                # v0.43.0 (S51): the tag was cleared, so the
+                # profile is repo-named now — the role derives
+                # from the base repo through the bridge map,
+                # the same derivation create_profile runs.
+                data["role"] = (
+                    derived_role_for_base_ref(data.get("base_ref", ""))
+                    or data["role"]
+                )
         data["updated"] = utc_now()
         _write_json(self.profile_dir(slug) / "profile.json", data)
         return data
@@ -1534,11 +1563,18 @@ class Store:
                     src_file,
                     self.project_dir(dst_profile, new_slug) / ref,
                 )
+        # v0.43.0 (S52): the clone's first notes are written
+        # WITHOUT the rotating backup. write_notes would rotate
+        # the starter notes create_project just wrote into
+        # notes.md.1, so every clone was born holding a backup
+        # of notes nobody wrote — an edit history it does not
+        # have. Real note edits still rotate, as before.
         self.write_notes(
             dst_profile,
             new_slug,
             f"# {data.get('display_name', new_slug)}\n\n"
             f"Cloned from {project}.\n",
+            rotate=False,
         )
         return data
 
@@ -1559,7 +1595,10 @@ class Store:
                 f"Stella cannot read: {exc}"
             ) from exc
 
-    def write_notes(self, profile: str, project: str, text: str) -> None:
+    def write_notes(
+        self, profile: str, project: str, text: str, *,
+        rotate: bool = True,
+    ) -> None:
         pdir = self.project_dir(profile, project)
         if not (pdir / "project.json").exists():
             raise StellaError(f"no project named {project!r} in profile {profile!r}")
@@ -1568,8 +1607,11 @@ class Store:
         # is kept as notes.md.1, so a mistaken save loses nothing.
         # Restore by moving notes.md.1 back over notes.md (the
         # README documents it). No backup on the first save —
-        # there is nothing previous to keep.
-        if notes.is_file():
+        # there is nothing previous to keep. rotate=False is for
+        # a first write replacing auto-generated starter notes
+        # (a clone's fresh notes, v0.43.0 S52): there is no edit
+        # history to protect yet, so no backup is made.
+        if rotate and notes.is_file():
             shutil.copy2(notes, pdir / "notes.md.1")
         notes.write_text(text, encoding="utf-8")
 

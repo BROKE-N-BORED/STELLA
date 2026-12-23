@@ -164,6 +164,40 @@ def _print_json(obj) -> None:
     print(json.dumps(obj, indent=2, default=str))
 
 
+# v0.43.0 (S38): the raw arguments of the parse in progress, so
+# a usage error can tell whether --json was passed. main()
+# resets it for each run; the parser class below unions every
+# argument list it sees during one parse (the top parser sees
+# the whole list, a subcommand parser only the remainder).
+_ACTIVE_ARGV: list[str] = []
+
+
+class _JsonAwareParser(argparse.ArgumentParser):
+    """An argument parser that keeps the --json receipt promise
+    on usage errors too (v0.43.0, S38).
+
+    A StellaError failure prints {"ok": false, ...} on stdout
+    in --json mode (R108), but argparse raises before that
+    handler can see a mistyped flag: a script that passed
+    --json got raw usage text and no document. This subclass
+    prints the same JSON document on stdout when --json
+    appears anywhere in the raw arguments, then lets the
+    standard error path run: usage text on stderr, exit 2,
+    exactly as before."""
+
+    def parse_known_args(self, args=None, namespace=None):
+        if args is not None:
+            for item in args:
+                if item not in _ACTIVE_ARGV:
+                    _ACTIVE_ARGV.append(item)
+        return super().parse_known_args(args, namespace)
+
+    def error(self, message):
+        if "--json" in _ACTIVE_ARGV or "--json" in sys.argv[1:]:
+            print(json.dumps({"ok": False, "error": message}))
+        super().error(message)
+
+
 # R52: the commands that print a structured result with --json.
 # Every other command REFUSES --json (see _refuse_json, called
 # from main()): the gate is closed by default, so a future command
@@ -1234,12 +1268,36 @@ SETTING_HELP = {
 }
 
 
-def _add_setting_flags(parser) -> None:
+# v0.43.0 (S40): on create-project, rank and max-seq-len carry
+# no fixed default — a project created without the flags takes
+# this PC's auto settings, so their help lines say so instead
+# of naming the DEFAULT_SETTINGS numbers the program does not
+# use there. (update-project keeps the SETTING_HELP wording:
+# its flags only ever override a stored value.)
+_CREATE_PICKED_HELP = {
+    "rank": (
+        "LoRA rank: how big the adapter is (1 to 64, default: "
+        "picked for this PC (see stella pc-info)). A bigger "
+        "rank can learn more, but uses more RAM."
+    ),
+    "max_seq_len": (
+        "Max sequence length: the longest example training "
+        "reads, in tokens (128 to 32768, default: picked for "
+        "this PC (see stella pc-info)). Longer examples are "
+        "cut off."
+    ),
+}
+
+
+def _add_setting_flags(parser, picked_defaults: bool = False) -> None:
     """Add the training-setting flags to a subcommand parser."""
     for flag, key, kind in SETTING_FLAGS:
+        help_text = SETTING_HELP[key]
+        if picked_defaults and key in _CREATE_PICKED_HELP:
+            help_text = _CREATE_PICKED_HELP[key]
         parser.add_argument(
             flag, dest=key, type=kind, default=None,
-            help=SETTING_HELP[key],
+            help=help_text,
         )
     # R28: --method stays a real flag so `--method full` gets the
     # plain-words refusal in _settings_from_args instead of
@@ -1448,7 +1506,9 @@ def cmd_prune_checkpoints(args) -> int:
     cleaned up with it and reported; orphans too young to tell
     from a live save are left alone."""
     from .train import (
+        ORPHAN_GRACE_SECONDS,
         list_checkpoints,
+        list_orphan_checkpoints,
         prune_checkpoints,
         reap_orphan_checkpoints,
     )
@@ -1461,18 +1521,14 @@ def cmd_prune_checkpoints(args) -> int:
     store.get_profile(args.profile)
     store.get_project(args.profile, args.name)
     checkpoints = list_checkpoints(store, args.profile, args.name)
+    # v0.43.0 (S42): the unfinished folders are listed BEFORE
+    # the reap, so the report below can say how much they hold
+    # and when their protection ends — facts the listing
+    # already carries (size and modified time per folder).
+    orphans = list_orphan_checkpoints(store, args.profile, args.name)
     keep = args.keep
     doomed = checkpoints[:-keep] if len(checkpoints) > keep else []
-    if not doomed:
-        if not _as_json(args):
-            # R52: --json never mixes plain text into stdout —
-            # the JSON summary below carries the same facts.
-            print(
-                f"Project {args.name!r} has {len(checkpoints)} "
-                f"checkpoint{'s' if len(checkpoints) != 1 else ''}; "
-                f"keeping {keep} deletes nothing."
-            )
-    elif not getattr(args, "yes", False):
+    if doomed and not getattr(args, "yes", False):
         steps = ", ".join(f"step-{ck['step']}" for ck in doomed)
         freed = _fmt_size(sum(ck["size_bytes"] for ck in doomed))
         if not _confirm_destructive(
@@ -1500,6 +1556,61 @@ def cmd_prune_checkpoints(args) -> int:
             "orphans_freed_bytes": reaped["freed_bytes"],
         })
         return 0
+    if not result["deleted"] and not reaped["reaped"]:
+        # v0.43.0 (S42): nothing was deleted, so the report is
+        # ONE combined line. The old pair — "has 0 checkpoints;
+        # keeping 1 deletes nothing" then "Left 2 recent
+        # unfinished checkpoint folders alone" — read as a
+        # contradiction, though both halves were true and the
+        # protection was correct. The protection itself is
+        # unchanged; only its report is combined, with the size
+        # on disk and the protection's end, both of which the
+        # orphan listing already knows.
+        line = (
+            "No finished checkpoints to prune "
+            f"(project {args.name!r} has {len(checkpoints)} "
+            f"checkpoint{'s' if len(checkpoints) != 1 else ''}; "
+            f"keeping {keep} deletes nothing)."
+        )
+        if reaped["skipped"]:
+            skipped = [
+                o for o in orphans
+                if o["name"] in set(reaped["skipped"])
+            ]
+            count = len(reaped["skipped"])
+            line += (
+                f" {count} unfinished checkpoint folder"
+                f"{'s' if count != 1 else ''} "
+                f"({_fmt_size(sum(o['size_bytes'] for o in skipped))} "
+                "on disk) "
+                f"{'were' if count != 1 else 'was'} left alone "
+                "because they may still be saving."
+            )
+            if skipped:
+                from datetime import datetime
+
+                ends = (
+                    max(o["modified"] for o in skipped)
+                    + ORPHAN_GRACE_SECONDS
+                )
+                line += (
+                    " Their protection ends at "
+                    f"{datetime.fromtimestamp(ends):%Y-%m-%d %H:%M}; "
+                    "run this again after that and Stella will "
+                    "clean them up if they are still unfinished."
+                )
+        print(line)
+        return 0
+    if not doomed:
+        # Old unfinished folders were cleaned up, but there was
+        # still nothing finished to prune — say that part too,
+        # as the old first line did.
+        print(
+            "No finished checkpoints to prune "
+            f"(project {args.name!r} has {len(checkpoints)} "
+            f"checkpoint{'s' if len(checkpoints) != 1 else ''}; "
+            f"keeping {keep} deletes nothing)."
+        )
     if result["deleted"]:
         kept = len(result["kept"])
         print(
@@ -1584,6 +1695,15 @@ def cmd_train(args) -> int:
     from .train import TrainController, train_project
 
     store = _store()
+    # v0.43.0 (S45): the profile is looked up FIRST, so a
+    # missing profile is named as the missing thing. Resolving
+    # the project first (as this did) answered "no project
+    # named 'goodproj' in profile 'ghost'" when the profile
+    # itself did not exist — the same fix the projects list got
+    # at T88. With --dataset the answer was already right,
+    # because that path reaches get_profile first; now both
+    # flag forms agree.
+    store.get_profile(args.profile)
     # Pre-train dataset check (T83): the CLI pre-flight, the same
     # check the Train panel runs — a malformed or missing dataset
     # is refused here with the bad lines named, before the run
@@ -1647,6 +1767,16 @@ def cmd_train(args) -> int:
             _print_json(estimate)
             return 0
         print(format_estimate(estimate))
+        # v0.43.0 (S46): a dry run whose own verdict is "will
+        # not fit" exits 1, like the damaged-dataset dry run
+        # already does — exit 0 claimed a fit that is not there
+        # to a script (or a tired user) reading only the code.
+        # The full estimate above still prints. A fit-unknown
+        # estimate (fits is None, S13) is not a refusal: it
+        # exits 0 as before. The JSON form is unchanged: it
+        # already carries fits: false in the document.
+        if estimate.get("fits") is False:
+            return 1
         return 0
     # Governing-seat warning (T116): a profile bound for a
     # governing seat whose base is not abliterated warns here,
@@ -2433,6 +2563,20 @@ def cmd_chat(args) -> int:
         if not has_key(store.home, provider):
             print(missing_key_message(provider), file=sys.stderr)
             return 1
+    if provider == "ollama" and model:
+        # v0.43.0 (S44): an explicit --model is checked against
+        # the installed list once, here at the door — a typo
+        # used to surface only as a model error mid-conversation.
+        # The refusal is the no-model path's own plain words for
+        # a name that is not installed. When the list cannot be
+        # read at all (Ollama down, so the list is empty) there
+        # is nothing to check against: chat starts as before and
+        # the first message surfaces the connection problem, as
+        # it always has. Cloud providers are untouched.
+        installed = list_models()
+        if installed and model not in installed:
+            print(f"No model called {model!r}.", file=sys.stderr)
+            return 1
     if not model:
         models = list_models()
         if not models:
@@ -2590,10 +2734,26 @@ def cmd_bridge(args) -> int:
                     if isinstance(candidate, dict)
                     and candidate.get("repo")
                 ]
+        hint = modelfile_blob_hint(args.tag)
+        if not suggestions and hint is None:
+            # v0.43.0 (S43): an unknown tag's JSON document used
+            # to carry hint: null exactly where the plain answer
+            # gives its most useful guidance. Fill the hint with
+            # the same guidance text the plain path prints when
+            # there are no suggestions (format_bridge_report's
+            # no-suggestions ending), so the JSON and plain
+            # answers carry the same next step.
+            hint = (
+                "Find the model on huggingface.co, then set "
+                "base_ref to its repo id with: stella "
+                "update-profile <profile> --base "
+                "owner/model-name. Or point base_ref at a local "
+                "folder of Hugging Face weights instead."
+            )
         _print_json({
             "tag": args.tag,
             "suggestions": suggestions,
-            "hint": modelfile_blob_hint(args.tag),
+            "hint": hint,
         })
         return 0
     print(format_bridge_report(args.tag))
@@ -3043,19 +3203,32 @@ def _eta_text(
     return f"about {_format_duration(seconds_left)} left"
 
 
-def _global_flags_parser() -> argparse.ArgumentParser:
+def _global_flags_parser(json_refused: bool = False) -> argparse.ArgumentParser:
     """The global flags (T172), as a parent parser every
     subcommand inherits: --json, --quiet, --verbose. The defaults
     are SUPPRESS on the subcommands, so a flag given BEFORE the
     subcommand (`stella --json profiles`) is not clobbered by the
     subcommand's own default — the top parser (below) carries the
-    real False defaults."""
-    parent = argparse.ArgumentParser(add_help=False)
+    real False defaults.
+
+    v0.43.0 (S39): the seven long-running commands that refuse
+    --json (the R52 gate) inherit the `json_refused` variant:
+    the flag is still parsed (so the gate can refuse it in its
+    own plain words), but its help line on those commands says
+    it is not available there, instead of promising a result
+    the command will not print."""
+    parent = _JsonAwareParser(add_help=False)
+    json_help = (
+        "not available on this command (it prints progress as "
+        "it runs)."
+        if json_refused
+        else "print the result as JSON, for scripts (not on train, "
+        "sleep, distill, export-gguf, requant, pull-weights, or "
+        "chat, which print progress as they run)."
+    )
     parent.add_argument(
         "--json", action="store_true", default=argparse.SUPPRESS,
-        help="print the result as JSON, for scripts (not on train, "
-        "sleep, distill, export-gguf, requant, pull-weights, or "
-        "chat, which print progress as they run).",
+        help=json_help,
     )
     parent.add_argument(
         "--quiet", action="store_true", default=argparse.SUPPRESS,
@@ -3071,7 +3244,7 @@ def _global_flags_parser() -> argparse.ArgumentParser:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+    parser = _JsonAwareParser(
         prog="stella", description="Stella: fine-tune models on your own PC."
     )
     parser.add_argument("--version", action="version", version=f"stella {STELLA_VERSION}")
@@ -3098,10 +3271,16 @@ def build_parser() -> argparse.ArgumentParser:
     # T187: the subcommand is NOT required — bare `stella` prints
     # the command list (main() shows the top --help) instead of
     # argparse's "arguments are required" error.
-    sub = parser.add_subparsers(dest="command", required=False)
+    sub = parser.add_subparsers(
+        dest="command", required=False, parser_class=_JsonAwareParser
+    )
     _globals = _global_flags_parser()
+    # v0.43.0 (S39): the parent for the seven --json-refusing
+    # commands, whose --json help line says so (see
+    # _global_flags_parser).
+    _globals_json_refused = _global_flags_parser(json_refused=True)
 
-    def _cmd(name, text, epilog):
+    def _cmd(name, text, epilog, json_refused=False):
         """A subcommand whose help keeps its example lines: the
         default formatter would collapse the epilog into one
         wrapped paragraph (T51). For a user who hand-types from a
@@ -3110,7 +3289,9 @@ def build_parser() -> argparse.ArgumentParser:
         return sub.add_parser(
             name, help=text, description=text, epilog=epilog,
             formatter_class=argparse.RawDescriptionHelpFormatter,
-            parents=[_globals],
+            parents=[
+                _globals_json_refused if json_refused else _globals
+            ],
         )
 
     p = _cmd("profiles", "list profiles",
@@ -3251,7 +3432,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = _cmd("pull-weights", "download a base model's weights",
              "examples:\n"
-             "  stella pull-weights LiquidAI/LFM3-1.7B")
+             "  stella pull-weights LiquidAI/LFM3-1.7B",
+             json_refused=True)
     p.add_argument(
         "repo",
         help="Hugging Face repo id, e.g. LiquidAI/LFM3-1.7B",
@@ -3349,7 +3531,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--metamorph-notes", default=None,
                    help="why this metamorph mode (shown with the "
                    "project)")
-    _add_setting_flags(p)
+    _add_setting_flags(p, picked_defaults=True)
     p.set_defaults(func=cmd_create_project)
 
     # -- T87: rename, delete, update, show (profiles + projects) --
@@ -3521,7 +3703,7 @@ def build_parser() -> argparse.ArgumentParser:
         "train", "LoRA-tune a project on CPU",
         "examples:\n"
         "  stella train lfm3-tool tool-calls\n"
-        "  stella train lfm3-tool tool-calls --resume",
+        "  stella train lfm3-tool tool-calls --resume", json_refused=True
     )
     p.add_argument("profile", help="profile name, e.g. lfm3-tool")
     p.add_argument("project", help="project name, e.g. tool-calls")
@@ -3554,7 +3736,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = _cmd(
         "export-gguf", "merge + convert + quantize to GGUF",
         "examples:\n"
-        "  stella export-gguf lfm3-tool tool-calls ~/exports/gguf",
+        "  stella export-gguf lfm3-tool tool-calls ~/exports/gguf", json_refused=True
     )
     p.add_argument("profile", help="profile name, e.g. lfm3-tool")
     p.add_argument("project", help="project name, e.g. tool-calls")
@@ -3621,7 +3803,7 @@ def build_parser() -> argparse.ArgumentParser:
         "adapter, with a replay check against old rows",
         "examples:\n"
         "  stella sleep lfm3-tool tool-calls\n"
-        "  stella sleep lfm3-tool tool-calls --dream",
+        "  stella sleep lfm3-tool tool-calls --dream", json_refused=True
     )
     p.add_argument("profile", help="profile name, e.g. lfm3-tool")
     p.add_argument("project", help="project name, e.g. tool-calls")
@@ -3679,7 +3861,7 @@ def build_parser() -> argparse.ArgumentParser:
         "for you (/quit to exit)",
         "examples:\n"
         "  stella chat\n"
-        "  stella chat --model qwen3.5:4b",
+        "  stella chat --model qwen3.5:4b", json_refused=True
     )
     p.add_argument("--model", default="",
                    help="model to chat with (if left out, Stella asks "
@@ -3739,7 +3921,7 @@ def build_parser() -> argparse.ArgumentParser:
         "quant and register it as a new tag",
         "examples:\n"
         "  stella requant qwen3.5:4b\n"
-        "  stella requant qwen3.5:4b --quant Q2_K --as qwen3.5:4b-q2",
+        "  stella requant qwen3.5:4b --quant Q2_K --as qwen3.5:4b-q2", json_refused=True
     )
     p.add_argument("tag", help="installed Ollama tag, e.g. qwen3.5:4b")
     p.add_argument("--quant", default="Q4_K_M",
@@ -3789,7 +3971,7 @@ def build_parser() -> argparse.ArgumentParser:
         "the answers as the project's dataset",
         "examples:\n"
         "  stella distill lfm3-tool tool-calls "
-        "--teacher qwen3.5:4b --prompts prompts.txt",
+        "--teacher qwen3.5:4b --prompts prompts.txt", json_refused=True
     )
     p.add_argument("profile", help="profile name, e.g. lfm3-tool")
     p.add_argument("project", help="project name, e.g. tool-calls")
@@ -3952,6 +4134,10 @@ def _silence_library_warnings_quiet() -> None:
 
 def main(argv: list[str] | None = None) -> int:
     _silence_library_warnings()
+    # v0.43.0 (S38): the parser's usage-error path reads this
+    # to decide whether a JSON document is owed on stdout.
+    _ACTIVE_ARGV.clear()
+    _ACTIVE_ARGV.extend(sys.argv[1:] if argv is None else argv)
     parser = build_parser()
     args = parser.parse_args(argv)
     if _is_quiet(args):

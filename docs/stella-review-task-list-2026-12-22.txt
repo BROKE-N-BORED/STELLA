@@ -1,5 +1,5 @@
 STELLA task list from the full product review of 2026-12-22 (build v0.39.0)
-Status: 37 of 72 tasks are DONE (S1-S37, in v0.40.0-v0.42.0); 35 tasks are OPEN.
+Status: 54 of 72 tasks are DONE (S1-S54, in v0.40.0-v0.43.0); 18 tasks are OPEN.
 83 findings from nine area audits, folded into 72 tasks. No P0 emergencies.
 The detailed list with evidence for every task is in stella-review-task-list-2026-12-22.md.
 
@@ -45,23 +45,23 @@ S36. The gui test marker covers only one file, so the GUI suite cannot be run or
 S37. Two modules are genuinely thin on tests, and the desktop validation tests can skip to green — DONE in v0.42.0
 
 NICE TO HAVE (P3, 35 tasks)
-S38. Argument errors print no JSON document in --json mode
-S39. Long-running commands' own help lists --json, which they then refuse
-S40. create-project help states defaults the program does not use
-S41. Three refusal messages for the same missing adapter use three different wordings
-S42. prune-checkpoints reports 0 checkpoints and 2 folders left alone in the same breath
-S43. bridge --json drops the guidance the plain answer gives
-S44. chat --model never checks the tag before the first message
-S45. The train command names the wrong missing thing when the profile does not exist
-S46. A dry run that says the run will not fit still exits 0
-S47. The hub lookup reports a slow Hugging Face as unreachable
-S48. write_modelfile does not guard system or template text against triple quotes (latent)
-S49. In the strengths merge, a newer result with no timestamp never replaces an older timestamped one
-S50. A real OST speed result file is listed as a file Stella does not read
-S51. A profile made from a Hugging Face repo never gets strengths or a derived role
-S52. A freshly cloned project contains a notes backup for notes nobody wrote
-S53. Profile rows end with a bare question mark that nothing on screen explains
-S54. The session header shows the dataset as a full file path
+S38. Argument errors print no JSON document in --json mode — DONE in v0.43.0
+S39. Long-running commands' own help lists --json, which they then refuse — DONE in v0.43.0
+S40. create-project help states defaults the program does not use — DONE in v0.43.0
+S41. Three refusal messages for the same missing adapter use three different wordings — DONE in v0.43.0
+S42. prune-checkpoints reports 0 checkpoints and 2 folders left alone in the same breath — DONE in v0.43.0
+S43. bridge --json drops the guidance the plain answer gives — DONE in v0.43.0
+S44. chat --model never checks the tag before the first message — DONE in v0.43.0
+S45. The train command names the wrong missing thing when the profile does not exist — DONE in v0.43.0
+S46. A dry run that says the run will not fit still exits 0 — DONE in v0.43.0
+S47. The hub lookup reports a slow Hugging Face as unreachable — DONE in v0.43.0
+S48. write_modelfile does not guard system or template text against triple quotes (latent) — DONE in v0.43.0
+S49. In the strengths merge, a newer result with no timestamp never replaces an older timestamped one — DONE in v0.43.0
+S50. A real OST speed result file is listed as a file Stella does not read — DONE in v0.43.0
+S51. A profile made from a Hugging Face repo never gets strengths or a derived role — DONE in v0.43.0
+S52. A freshly cloned project contains a notes backup for notes nobody wrote — DONE in v0.43.0
+S53. Profile rows end with a bare question mark that nothing on screen explains — DONE in v0.43.0
+S54. The session header shows the dataset as a full file path — DONE in v0.43.0
 S55. The Settings window opens with every section already unfolded
 S56. Epoch is shown on the main screen and never explained
 S57. First run shows list controls for a list that does not exist yet

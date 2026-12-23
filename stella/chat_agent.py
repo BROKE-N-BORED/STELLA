@@ -35,7 +35,12 @@ from .debug_log import scrub_error_text
 from .distill import distill_dataset
 from .gguf import export_gguf
 from .howto import topic_text, topic_titles
-from .hub_lookup import OFFLINE_MESSAGE, UNKNOWN_MESSAGE, lookup_hf_repos
+from .hub_lookup import (
+    OFFLINE_MESSAGE,
+    SLOW_MESSAGE,
+    UNKNOWN_MESSAGE,
+    lookup_hf_repos,
+)
 from .model import StellaError, Store, slug_from_model
 from .ollama import OllamaError, chat_stream, list_models
 from .ollama_bridge import suggest_hf_repos
@@ -1445,6 +1450,10 @@ class ChatAgent:
             result = lookup_hf_repos(tag)
             if result["state"] == "offline":
                 return OFFLINE_MESSAGE
+            if result["state"] == "slow":
+                # v0.43.0 (S47): the slow ending has its own
+                # words, like the offline one.
+                return SLOW_MESSAGE
             if result["state"] != "found":
                 return UNKNOWN_MESSAGE
             candidates = result["candidates"]

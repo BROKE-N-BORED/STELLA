@@ -283,6 +283,27 @@ def format_bridge_report(tag: str, *, _lookup=None) -> str:
                 "weights instead."
             )
             return "\n".join(lines)
+        elif state == "slow":
+            # v0.43.0 (S47): the slow ending, in its own words.
+            from .hub_lookup import SLOW_MESSAGE
+
+            lines.append("")
+            lines.append(
+                "Stella doesn't know this model's Hugging Face repo yet."
+            )
+            lines.append(SLOW_MESSAGE)
+            lines.append(
+                "Find the model on huggingface.co, then set base_ref to "
+                "its repo id with:"
+            )
+            lines.append(
+                "  stella update-profile <profile> --base owner/model-name"
+            )
+            lines.append(
+                "Or point base_ref at a local folder of Hugging Face "
+                "weights instead."
+            )
+            return "\n".join(lines)
         else:
             from .hub_lookup import UNKNOWN_MESSAGE
 

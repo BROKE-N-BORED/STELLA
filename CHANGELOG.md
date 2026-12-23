@@ -1,5 +1,79 @@
 # Changelog
 
+## v0.43.0 - 2026-12-23
+
+The P3 batch (S38 to S54) of the review finish run from the
+full product review of 2026-12-22: seventeen small places
+where a help line promised what the command refuses, an
+error named the wrong missing thing, a report contradicted
+itself, or a screen showed a symbol or a machine path
+instead of words. No capability is removed; each fix makes
+an existing promise true.
+
+- A usage error in --json mode now prints the JSON error
+  document ({"ok": false, "error": ...}) on stdout as well
+  as the usage text on stderr. The exit code stays 2.
+- The seven long-running commands (requant, train, sleep,
+  distill, export-gguf, pull-weights, chat) no longer offer
+  --json in their own help: its line there reads "not
+  available on this command (it prints progress as it
+  runs)". The flag is still parsed, and the refusal wording
+  is unchanged.
+- create-project's help for --rank and --max-seq-len now
+  says the default is picked for this PC (see stella
+  pc-info), which is what a project created without the
+  flags actually gets.
+- probe, export-gguf, and export-adapter refuse a missing
+  trained adapter in one shared sentence that names the
+  training command, instead of three different wordings.
+- prune-checkpoints reports the nothing-to-prune state in
+  one combined line: no finished checkpoints to prune, and
+  any unfinished folders left alone because they may still
+  be saving, with how much they hold on disk and when their
+  protection ends. The protection itself is unchanged.
+- bridge --json fills its hint with the same guidance the
+  plain answer gives for an unknown tag, instead of null.
+- chat --model checks an explicit Ollama tag against the
+  installed list once at startup and refuses a bogus tag in
+  the same plain words the no-model path uses. Cloud
+  providers are untouched.
+- train names the missing profile when the profile does
+  not exist, in both flag forms; it used to name the
+  project.
+- A dry run that says the run will not fit now exits 1 in
+  the plain-text form, matching its own verdict. The full
+  estimate still prints, and the JSON form still carries
+  fits: false.
+- The Hugging Face lookup reports a slow Hub in its own
+  words ("took too long") when its budget runs out after
+  the Hub has already answered; a genuinely unreachable
+  Hub keeps the offline wording.
+- The GGUF Modelfile writer refuses system or template
+  text containing triple quotes, which would have broken
+  out of its quoted block. Ordinary exports are
+  byte-identical.
+- In the report-card strengths merge, timestamps now
+  decide only when both entries carry one; otherwise the
+  newest-first card order decides, and the source line
+  names the card the winning evidence came from. The
+  whole-run merge is unchanged.
+- A real OST speed result file (its only template
+  ungraded) is now listed as "An OST speed test. Speed is
+  not graded as a strength." instead of as a file Stella
+  does not read. It still contributes nothing to strengths.
+- A profile made from a Hugging Face repo now gets the
+  same strengths lines and derived role as its tag-named
+  twin, through the bridge map Stella already keeps.
+- A freshly cloned project no longer contains notes.md.1,
+  a backup of starter notes nobody wrote. Real note edits
+  still rotate their backup as before.
+- Profile rows spell the Ollama-down state in words —
+  "(not checked: Ollama is off)" — instead of ending in a
+  bare question mark nothing on screen explained.
+- The session header shows the dataset's file name instead
+  of its full path; the full path stays in the tooltip and
+  in the project window.
+
 ## v0.42.0 - 2026-12-22
 
 The P2 second-half batch (S23 to S37) of the review finish

@@ -40,7 +40,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_version_is_current():
-    assert STELLA_VERSION == "0.42.0"
+    assert STELLA_VERSION == "0.43.0"
 
 
 # -- S23: hub lookup variant mirroring --------------------------------

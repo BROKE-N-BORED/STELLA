@@ -191,3 +191,48 @@ def derived_role(tag: str) -> str:
     tag changes."""
     entry = strengths_for_tag(tag)
     return entry["role"] if entry is not None else ""
+
+
+def tag_for_base_ref(base_ref: str) -> str:
+    """The Ollama tag the bridge map ties to a Hugging Face
+    repo id, or "" when the map does not know the repo
+    (v0.43.0, S51).
+
+    A profile made from a repo names its model by repo id, not
+    by tag — but the repo and the tag are the same base model,
+    and the bridge map (ollama_bridge.KNOWN_BRIDGE) is the
+    knowledge Stella already keeps of which tag goes with
+    which repo. The first tag the map ties to the repo wins;
+    the map lists a model's plain tag before its variants, so
+    that is the canonical one."""
+    wanted = (base_ref or "").strip().lower()
+    if not wanted:
+        return ""
+    try:
+        from .ollama_bridge import KNOWN_BRIDGE
+    except Exception:  # noqa: BLE001 - mapping is best effort
+        return ""
+    for known_tag, repo, _source in KNOWN_BRIDGE:
+        if repo.strip().lower() == wanted:
+            return known_tag
+    return ""
+
+
+def strengths_for_base_ref(base_ref: str) -> dict | None:
+    """The strengths entry for a model named by its Hugging
+    Face repo id (v0.43.0, S51): the repo maps to its tag
+    through the bridge map, and the tag's table entry answers —
+    the same entry the tag-named profile shows. None when the
+    repo is not one the bridge map knows."""
+    tag = tag_for_base_ref(base_ref)
+    if not tag:
+        return None
+    return strengths_for_tag(tag)
+
+
+def derived_role_for_base_ref(base_ref: str) -> str:
+    """The derived role for a repo-named model (v0.43.0, S51):
+    the role its tag would derive, or "" when the repo is
+    unknown to the bridge map or the model holds no seat."""
+    entry = strengths_for_base_ref(base_ref)
+    return entry["role"] if entry is not None else ""

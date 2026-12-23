@@ -944,9 +944,11 @@ def probe_project(
     else:
         adapter_dir = project_dir / "adapter"
         if not (adapter_dir / "adapter_config.json").is_file():
+            # v0.43.0 (S41): the shared missing-adapter sentence.
+            from .model import no_trained_adapter_message
+
             raise StellaError(
-                f"project {project!r} has no trained adapter yet. "
-                "Run training first, then probe."
+                no_trained_adapter_message(profile, project)
             )
     # The cheap checks above run before the dependency gate, so a
     # missing adapter is reported even on a base install.

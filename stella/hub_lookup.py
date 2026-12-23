@@ -45,11 +45,15 @@ At most 3 are offered.
 
 Results are candidates the user confirms — exactly like the
 bridge, a found repo is never set silently. Failure is honest:
-the Hub unreachable, a timeout, or the 30-second budget running
-out gives the "offline" state (a plain try-again message),
+the Hub unreachable or a request failing gives the "offline"
+state (a plain try-again message),
 never a traceback; a completed search with nothing offerable
 gives "none" (the old honest unknown message — now the rare
 case, e.g. bonsai-2, which has no transformers repo on the Hub).
+v0.43.0 (S47): a budget that runs out mid-search AFTER at
+least one successful Hub response is its own state, "slow" —
+the Hub was plainly reachable, so the offline words would
+send the user to check a connection that is fine.
 """
 
 from __future__ import annotations
@@ -78,6 +82,17 @@ UNKNOWN_MESSAGE = (
 OFFLINE_MESSAGE = (
     "Stella couldn't reach Hugging Face. Check your connection "
     "and try again, or pick a different model."
+)
+# v0.43.0 (S47): the slow ending, distinct from offline. The
+# Hub answered at least once, so the connection plainly works;
+# the lookup simply ran out of its budget mid-search. Telling
+# the user to check a connection that is fine sends them to
+# fix the wrong thing.
+SLOW_MESSAGE = (
+    "Hugging Face is answering, but too slowly: the lookup "
+    "ran out of time before it finished. This looks like a "
+    "slow connection, not a lost one. Try again in a moment, "
+    "or pick a different model."
 )
 
 _MAX_OFFERS = 3
@@ -279,17 +294,32 @@ def lookup_hf_repos(tag: str, timeout: float = 30.0) -> dict:
     Returns {"state": "found", "candidates": [...]} with at most
     3 candidates ({"repo", "source"} dicts, the bridge's shape),
     {"state": "none", "candidates": []} when the search completed
-    but nothing offerable turned up, or {"state": "offline",
-    "candidates": []} when the Hub could not be reached within
-    the budget. Never raises for a network problem."""
+    but nothing offerable turned up, {"state": "offline",
+    "candidates": []} when the Hub could not be reached, or
+    {"state": "slow", "candidates": []} when the budget ran out
+    mid-search after at least one successful Hub response
+    (v0.43.0, S47 — a slow Hub is not an unreachable one).
+    Never raises for a network problem."""
     deadline = time.monotonic() + timeout
     base = _base_name(tag)
     name = base.rsplit("/", 1)[-1]
     org = base.rsplit("/", 1)[0] if "/" in base else ""
     dashed = _dashed(name)
+    # S47: whether the Hub has answered even once in this
+    # lookup. It is what separates "slow" (the budget ran out
+    # after real answers) from "offline" (nothing ever came
+    # back, or a request failed outright).
+    answered = False
+
+    def budget_state() -> dict:
+        return {
+            "state": "slow" if answered else "offline",
+            "candidates": [],
+        }
+
     for term in search_terms(tag):
         if time.monotonic() >= deadline:
-            return {"state": "offline", "candidates": []}
+            return budget_state()
         path = (
             "/api/models?search="
             + urllib.parse.quote(term)
@@ -298,7 +328,10 @@ def lookup_hf_repos(tag: str, timeout: float = 30.0) -> dict:
         try:
             results = _fetch_json(path, deadline)
         except _HubDown:
+            if answered and time.monotonic() >= deadline:
+                return {"state": "slow", "candidates": []}
             return {"state": "offline", "candidates": []}
+        answered = True
         if not isinstance(results, list):
             results = []
         offerable: list[dict] = []
@@ -316,10 +349,11 @@ def lookup_hf_repos(tag: str, timeout: float = 30.0) -> dict:
             if checked >= _MAX_DETAILS_PER_RUNG:
                 break
             if time.monotonic() >= deadline:
-                return {"state": "offline", "candidates": []}
+                return budget_state()
             checked += 1
             try:
                 detail = _fetch_json(f"/api/models/{repo}", deadline)
+                answered = True
             except _HubDown:
                 # v0.36.0 (N36): a failed detail fetch is not
                 # evidence the repo does not exist. Counted here;
@@ -340,6 +374,11 @@ def lookup_hf_repos(tag: str, timeout: float = 30.0) -> dict:
             # after the search, or the Hub is rate-limiting the
             # detail calls). The search did not complete, so the
             # honest ending is "couldn't reach it", not "none".
+            # v0.43.0 (S47): unless the failures were the budget
+            # running out after the Hub had already answered —
+            # that is the slow ending, not the offline one.
+            if answered and time.monotonic() >= deadline:
+                return {"state": "slow", "candidates": []}
             return {"state": "offline", "candidates": []}
         if offerable:
             def rank_key(candidate: dict):

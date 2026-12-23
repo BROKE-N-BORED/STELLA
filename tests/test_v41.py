@@ -880,6 +880,6 @@ def test_s22_bridge_report_lookup_endings(monkeypatch):
 
 def test_version_is_current():
     # The current-version pin: updated at each version bump
-    # (v0.42.0 here), with the central derived pin in
+    # (v0.43.0 here), with the central derived pin in
     # test_v40.py covering every version surface.
-    assert STELLA_VERSION == "0.42.0"
+    assert STELLA_VERSION == "0.43.0"

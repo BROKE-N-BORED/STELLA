@@ -1324,10 +1324,10 @@ def export_adapter(
     proj = store.get_project(profile, project)
     adapter_dir = store.project_dir(profile, project) / "adapter"
     if not (adapter_dir / "adapter_config.json").is_file():
-        raise StellaError(
-            f"project {project!r} has no trained adapter yet. "
-            "Train it first, then export the adapter."
-        )
+        # v0.43.0 (S41): the shared missing-adapter sentence.
+        from .model import no_trained_adapter_message
+
+        raise StellaError(no_trained_adapter_message(profile, project))
     dest = Path(dest).expanduser()
     if dest.exists() and not dest.is_dir():
         raise StellaError(f"export destination is not a folder: {dest}")

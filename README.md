@@ -343,6 +343,30 @@ job, export it as a usable package.
   network before the slow step; and the README and the How
   to Use Bridge topic are brought up to date (the full
   record for every version is in CHANGELOG.md).
+- v0.43.0 review fixes, P3 batch (2026-12-23):
+  a usage error in --json mode prints the JSON error
+  document too; the long-running commands' help no longer
+  offers the --json they refuse; create-project's help says
+  rank and sequence length are picked for this PC; probe,
+  export-gguf, and export-adapter refuse a missing adapter
+  in one shared sentence; prune-checkpoints gives one
+  combined report, with the protected folders' size and
+  when their protection ends; bridge --json carries the
+  plain answer's guidance in its hint; chat checks an
+  explicit --model at startup; train names a missing
+  profile as the missing thing; a not-fit dry run exits 1;
+  a slow Hugging Face is reported as slow, not unreachable;
+  the Modelfile writer refuses triple quotes in system or
+  template text; the strengths merge lets the newest card
+  win when timestamps cannot decide, and the source line
+  names the winning card; an OST speed result is listed as
+  a speed test, not an unread file; a repo-made profile
+  gets the same strengths and derived role as its
+  tag-named twin; a fresh clone has no notes backup; the
+  Ollama-down profile state is spelled in words on the
+  row; and the session header shows the dataset's file
+  name, with the full path in the tooltip (the full record
+  for every version is in CHANGELOG.md).
 - v0.42.0 review fixes, P2 second half (2026-12-22):
   the hub lookup no longer offers a vision variant for a
   plain text tag; distill strips the teacher's think blocks

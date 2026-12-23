@@ -326,9 +326,17 @@ def parse_ost_card(path, tag_hint: str | None = None,
                 continue
             stamp = got[2]
             old = merged.get(template_id)
+            # v0.43.0 (S49): timestamps decide only when BOTH
+            # rows carry one. When they cannot decide, the
+            # first row in the file carrying the template wins
+            # it — the old rule let a timestamped older row
+            # replace an unstamped newer one (an unstamped row
+            # could never win), the same defect as the
+            # strengths merge below.
             if old is None or (
                 stamp is not None
-                and (old[2] is None or stamp > old[2])
+                and old[2] is not None
+                and stamp > old[2]
             ):
                 merged[template_id] = got
             if not model and item.get("model"):
@@ -384,6 +392,63 @@ def _looks_ost(path) -> bool:
     return False
 
 
+def _ungraded_ost_model(path) -> str | None:
+    """The model named by an OST-shaped file whose only
+    template result is UNGRADED, or None when the file is not
+    that shape (v0.43.0, S50).
+
+    A real OST speed run carries template_score null — speed
+    runs are never graded — so it parses as no card at all and
+    used to list as a file Stella does not read, the same words
+    as a random text file. This recognises the shape: a
+    per-template run file (template + template_score keys, a
+    model and a timestamp, but no usable score), or a summary
+    block whose templates are all ungraded with a speed
+    template among them. The file still contributes nothing to
+    strengths; only its listing line changes."""
+    try:
+        size = Path(path).stat().st_size
+    except OSError:
+        return None
+    if size > MAX_CARD_BYTES:
+        return None
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    # The run-file shape, ungraded.
+    if "template_score" in data and "template" in data:
+        if _template_entry(data) is not None:
+            return None  # graded: a normal card, not this shape
+        if not isinstance(data.get("template"), str):
+            return None
+        if not data.get("model") and not data.get("timestamp"):
+            return None
+        return str(data.get("model") or "")
+    # A summary block whose templates are all ungraded, with
+    # the speed template among them.
+    templates = data.get("templates")
+    if isinstance(templates, dict) and templates:
+        if "speed" not in templates:
+            return None
+        for entry in templates.values():
+            if not isinstance(entry, dict):
+                return None
+            if (
+                _number(entry.get("template_score")) is not None
+                or _number(entry.get("score")) is not None
+            ):
+                return None
+        return str(data.get("model") or data.get("name") or "")
+    return None
+
+
 def _fmt_score(score: float) -> str:
     """70.0 -> '70', 73.1 -> '73.1'."""
     if score == int(score):
@@ -403,6 +468,11 @@ def _card_line(kind: str, parsed: dict | None) -> str:
         return "OST tested this model."
     if kind == "ost-other":
         return "An OST report card, but not for this model."
+    if kind == "ost-speed":
+        # v0.43.0 (S50): the truthful line for an ungraded OST
+        # speed result — it is an OST file, and speed is never
+        # graded as a strength.
+        return "An OST speed test. Speed is not graded as a strength."
     return "Stored here. Stella does not read it."
 
 
@@ -438,7 +508,9 @@ def list_report_cards(store, profile: str) -> list[dict]:
     """Every card attached to this profile, newest first: each
     {'name', 'path', 'size_bytes', 'date', 'kind', 'line',
     'parsed', 'sort_key'}. 'kind' is 'ost' (understood, for this
-    model), 'ost-other' (OST-shaped, for another model), or
+    model), 'ost-other' (OST-shaped, for another model),
+    'ost-speed' (an ungraded OST speed result for this model —
+    listed truthfully, never a strength; v0.43.0, S50), or
     'other' (stored, not read). 'date' is the tested month for
     an OST card, else the month the file was added. A damaged or
     unreadable file is listed as 'other' — it never breaks the
@@ -483,7 +555,20 @@ def list_report_cards(store, profile: str) -> list[dict]:
             parsed = None
             tested = mtime
         else:
-            kind = "other"
+            # v0.43.0 (S50): an ungraded OST result (a speed
+            # run) gets its own kind and line when it names
+            # this profile's model; one naming a different
+            # model is an OST card for another model, like any
+            # other OST file.
+            ungraded_model = _ungraded_ost_model(item)
+            if ungraded_model is None:
+                kind = "other"
+            elif hints and ungraded_model and not _model_matches(
+                ungraded_model, *_hint_matcher(hints)
+            ):
+                kind = "ost-other"
+            else:
+                kind = "ost-speed"
             parsed = None
             tested = mtime
         cards.append({
@@ -641,17 +726,35 @@ def strengths_from_cards(store, profile: str) -> dict | None:
     if not ost_cards:
         return None
     merged: dict[str, tuple[float, int, datetime | None]] = {}
+    # v0.43.0 (S49): which card each winning entry came from,
+    # so the source line can name the card the winning evidence
+    # came from (below).
+    winners: dict[str, dict] = {}
     for card in ost_cards:
         for template_id, entry in card["parsed"]["templates"].items():
             old = merged.get(template_id)
             if old is None:
                 merged[template_id] = entry
+                winners[template_id] = card
                 continue
             new_stamp, old_stamp = entry[2], old[2]
-            if new_stamp is not None and (
-                old_stamp is None or new_stamp > old_stamp
+            # S49: timestamps decide only when BOTH entries
+            # carry one. When they cannot decide, the card
+            # order list_report_cards computed (newest first)
+            # decides: the first card in that order carrying
+            # the template wins it. The old rule replaced only
+            # when the new stamp existed and was newer, so an
+            # unstamped newer card could never replace a
+            # timestamped older one — and the source line then
+            # printed the newer card's date next to the older
+            # card's verdict.
+            if (
+                new_stamp is not None
+                and old_stamp is not None
+                and new_stamp > old_stamp
             ):
                 merged[template_id] = entry
+                winners[template_id] = card
     newest = ost_cards[0]
     overall = None
     for card in ost_cards:
@@ -661,12 +764,32 @@ def strengths_from_cards(store, profile: str) -> dict | None:
     good, not_good = _strengths_from_parsed(
         {"templates": merged}
     )
+    # S49: the source line names the card the winning evidence
+    # came from: the first card, in the newest-first order,
+    # that supplied an entry the Good at / Not good at lines
+    # actually show. When no entry stands out (every score in
+    # the middle), the newest card names the source, as before.
+    source_card = newest
+    shown = set(good) | set(not_good)
+    if shown:
+        for card in ost_cards:
+            supplied = {
+                TEMPLATE_PHRASES.get(template_id)
+                for template_id, entry in card["parsed"][
+                    "templates"
+                ].items()
+                if winners.get(template_id) is card
+                and entry[1] >= 1
+            }
+            if supplied & shown:
+                source_card = card
+                break
     return {
         "good": good,
         "not_good": not_good,
         "source": (
             "From its OST report card"
-            + (f", {newest['date']}" if newest["date"] else "")
+            + (f", {source_card['date']}" if source_card["date"] else "")
             + "."
         ),
         "overall": overall,

@@ -112,7 +112,12 @@ from .autoconfig import measure_pc, ram_usage_gb
 from .chat_agent import ChatAgent
 from .debug_log import DebugLogger, check_ollama
 from .howto import topic_text, topic_titles
-from .hub_lookup import OFFLINE_MESSAGE, UNKNOWN_MESSAGE, lookup_hf_repos
+from .hub_lookup import (
+    OFFLINE_MESSAGE,
+    SLOW_MESSAGE,
+    UNKNOWN_MESSAGE,
+    lookup_hf_repos,
+)
 from .model import (
     CANONICAL_ROLES,
     GOVERNING_SEATS,
@@ -136,7 +141,7 @@ from .report_cards import (
     remove_report_card,
     strengths_from_cards,
 )
-from .strengths import strengths_for_tag
+from .strengths import strengths_for_base_ref, strengths_for_tag
 from .style import (
     DISABLED,
     apply_stella_style,
@@ -265,7 +270,15 @@ def _health_icon(state: str) -> QIcon:
 _TAG_HEALTH_MARKERS = {
     "installed": " \u2713",  # the tag is installed
     "missing": " \u2717",  # the tag was removed from Ollama
-    "down": " ?",  # Ollama is down, so the tag cannot be checked
+    # v0.43.0 (S53): the down state is spelled in words on the
+    # row, like the no-tag state already was. A bare " ?" was
+    # the normal state for a user whose Ollama is closed most
+    # of the time, and nothing on screen explained it — the
+    # meaning lived only in the tooltip. (Open UI pattern:
+    # status carried as words on the row itself, the way
+    # Google Photos' backup status pill and Linear's metadata
+    # chips name their state instead of symbolising it.)
+    "down": " (not checked: Ollama is off)",
     "no-tag": " (no tag)",  # the profile names no tag at all
     "unknown": "",  # the list has not loaded yet; the refresh fills it in
 }
@@ -2417,6 +2430,25 @@ class ProfileWindow(QDialog):
             return
         tag = self.tag_combo.currentText().strip()
         entry = strengths_for_tag(tag)
+        if entry is None:
+            # v0.43.0 (S51): a repo-named profile (no tag) gets
+            # the same lookup against its Hugging Face repo —
+            # the field may hold an unsaved change, so the repo
+            # comes from the repo field, falling back to the
+            # stored profile's base_ref. The repo maps to the
+            # table entry through the bridge map, so the repo
+            # profile shows the same Good at / Not good at lines
+            # as its tag-named twin.
+            base_ref = self.base_edit.text().strip()
+            if not base_ref:
+                try:
+                    base_ref = (
+                        self._main.store.get_profile(self._slug)
+                        .get("base_ref") or ""
+                    )
+                except StellaError:
+                    base_ref = ""
+            entry = strengths_for_base_ref(base_ref)
         if entry is None:
             self.strengths_label.setText("Not measured yet.")
             return
@@ -6818,16 +6850,30 @@ class MainWindow(QMainWindow):
                 prof.get("ollama_tag") or prof.get("base_ref") or "not set"
             )
             dataset = proj.get("dataset_ref") or "not set yet"
+            # v0.43.0 (S54): the header shows the dataset's file
+            # NAME, the short form the tree row already uses —
+            # a long machine path in the header is noise. The
+            # full path stays one hover away in the tooltip,
+            # and in the project window, where it can be edited.
+            # (Open UI pattern: the surface leads with the name,
+            # the fuller detail lives in the tooltip — Dropbox
+            # Dash's document cards lead with the name, Eimi's
+            # tooltip carries the detail the card omits.)
+            dataset_name = Path(dataset).name or dataset
             # No training settings here (T16): the backend picks
             # them, and the user never sees them. R113 discloses
             # where they live (the exact terminal command) while
             # the values stay hidden.
             self.session_summary.setText(
                 f"Model: {model}\n"
-                f"Dataset: {dataset}\n"
+                f"Dataset: {dataset_name}\n"
                 f"Status: {proj.get('status', 'draft')}.\n"
                 "Training settings are picked for this PC "
                 "automatically."
+            )
+            self.session_summary.setToolTip(
+                f"Dataset file: {dataset}" if dataset != "not set yet"
+                else ""
             )
             self.project_label.setText(
                 f"Project: {proj.get('display_name') or self._current_project}"
@@ -6858,6 +6904,7 @@ class MainWindow(QMainWindow):
                 "Pick a project on the left, or pick a job and press "
                 "Go: Stella asks for the project name as part of the job."
             )
+            self.session_summary.setToolTip("")
             self.project_label.setText(
                 "No project yet. Pick one on the left, or press Go "
                 "and name one."
@@ -6874,6 +6921,7 @@ class MainWindow(QMainWindow):
         else:
             self.session_title.setText("No training session yet.")
             self.session_summary.setText("Pick a model to begin.")
+            self.session_summary.setToolTip("")
             self.project_label.setText("No project yet.")
             self._say("Pick a profile to begin.")
         # The model combo mirrors the session (and stays blank with
@@ -7872,6 +7920,12 @@ class MainWindow(QMainWindow):
             # the activity light already says Idle.
             self._say("Could not reach Hugging Face.")
             self._warn(OFFLINE_MESSAGE)
+        elif state == "slow":
+            # v0.43.0 (S47): the Hub answered, but too slowly —
+            # its own closing line and words, not the offline
+            # ones.
+            self._say("Hugging Face took too long to answer.")
+            self._warn(SLOW_MESSAGE)
         else:
             # v0.38.0 (N56): same closing line for the
             # nothing-found ending.
