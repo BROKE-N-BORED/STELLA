@@ -51,7 +51,7 @@ def window(qapp, seeded, settings):
 
 
 def test_version_is_current():
-    assert STELLA_VERSION == "0.44.0"
+    assert STELLA_VERSION == "0.45.0"
 
 
 # -- S55: Settings opens folded except the first section ---------------

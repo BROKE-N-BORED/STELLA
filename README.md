@@ -343,6 +343,20 @@ job, export it as a usable package.
   network before the slow step; and the README and the How
   to Use Bridge topic are brought up to date (the full
   record for every version is in CHANGELOG.md).
+- v0.45.0 declutter (2026-12-25): the main window keeps
+  only the core flow up front: pick a model, pick a job,
+  press go, and watch it go. The File, View and Help menus
+  are gone; every action they held lives behind one
+  "Everything else" button in the header row, in the old
+  order with the old shortcuts, and Quit stays last. The
+  six detail sections (Dataset, Run overrides, Checkpoints,
+  Past runs, Training log, Sleep cycles) move, widgets
+  intact, into one Run details window opened from that
+  menu, so the main window fits 1366x768 without scrolling.
+  Nothing is removed: the two old View entries read
+  "Profile details..." and "Project details...", and
+  picking a job still unfolds its section, now in the Run
+  details window (the full record is in CHANGELOG.md).
 - v0.44.0 review fixes, P3 final batch (2026-12-23):
   Settings opens with its sections folded except the first;
   the training card names its round through your examples

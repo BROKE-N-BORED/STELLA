@@ -1,18 +1,20 @@
-"""STELLA window — native Qt, menu bar + tree + bento main screen.
+"""STELLA window — native Qt, tree + bento main screen.
 
-The main window is deliberately uncluttered: a real menu bar
-(File, View, Help), a collapsible profile tree on the left (each
-profile expands to show its projects), and the bento main screen
-on the right. One hero tile holds the whole flow: pick a model,
-pick a job, press go. Small tiles carry the glanceable numbers
-(RAM, speed, progress, the loss curve) once a job runs. The train
-details (dataset, checkpoints, log, export, probe, sleep cycles)
-live below, in the scroll.
+The main window is deliberately uncluttered: one "Everything
+else" button in the header row holding every non-core action in
+a single menu (v0.45.0), a collapsible profile tree on the left
+(each profile expands to show its projects), and the bento main
+screen on the right. One hero tile holds the whole flow: pick a
+model, pick a job, press go. Small tiles carry the glanceable
+numbers (RAM, speed, progress, the loss curve) once a job runs.
+The train details (dataset, checkpoints, log, export, probe,
+sleep cycles) live in their own Run details window, opened from
+the "Everything else" menu.
 
-Everything else lives in its own window, reached from the menu or
-by double-clicking a tree row: Profile window, Project window,
-Settings window, How to Use window. Nothing is crammed into one
-window.
+Everything else lives in its own window, reached from the
+"Everything else" menu or by double-clicking a tree row: Profile
+window, Project window, Settings window, How to Use window.
+Nothing is crammed into one window.
 
 Clicking a project in the tree SETS THE TRAINING SESSION (current
 profile + project). The session is remembered across restarts via
@@ -1725,7 +1727,12 @@ class CollapsibleSection(QWidget):
         self.header_btn.setText(f"{arrow} {title}")
 
     def is_expanded(self) -> bool:
-        return self.content.isVisible()
+        # v0.45.0: the header's checked state, not the content's
+        # effective visibility — a section in a hidden window
+        # (the Run details window, most of the time) is still
+        # expanded or folded in its own right, and picking a job
+        # must be able to unfold it while that window is hidden.
+        return self.header_btn.isChecked()
 
     def set_expanded(self, expanded: bool) -> None:
         self.header_btn.setChecked(expanded)
@@ -1737,6 +1744,40 @@ class CollapsibleSection(QWidget):
 
 
 # ---------------------------------------------------------------- windows
+
+
+class RunDetailsWindow(QDialog):
+    """The Run details window (v0.45.0): the six detail sections
+    that used to sit in the main window's scroll (Dataset, Run
+    overrides, Checkpoints, Past runs, Training log, Sleep
+    cycles), in one non-modal window with its own scroll area.
+    Created once by the main window and hidden on close, never
+    destroyed — the main window sets `_allow_close` when it is
+    itself closing for real, so the window can close cleanly
+    with it."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Run details")
+        self.setModal(False)
+        self.resize(760, 640)
+        self._allow_close = False
+        layout = QVBoxLayout(self)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        content = QWidget()
+        self.content_layout = QVBoxLayout(content)
+        self.scroll.setWidget(content)
+        layout.addWidget(self.scroll)
+
+    def closeEvent(self, event):
+        if self._allow_close:
+            super().closeEvent(event)
+        else:
+            # Closing this window only hides it: the sections and
+            # their state live as long as the main window does.
+            event.ignore()
+            self.hide()
 
 
 class ProfileWindow(QDialog):
@@ -5301,6 +5342,10 @@ class MainWindow(QMainWindow):
         self._settings_window: SettingsWindow | None = None
         self._howto_window: HowToUseWindow | None = None
         self._chat_window: ChatWindow | None = None
+        # The Run details window (v0.45.0): created once during
+        # _build_bento, hidden until the door menu opens it.
+        self.run_details_window: RunDetailsWindow | None = None
+        self.run_details_scroll: QScrollArea | None = None
         self._tree_profiles: dict[str, QTreeWidgetItem] = {}
         self._tree_projects: dict[tuple, QTreeWidgetItem] = {}
         self._download_profile: str | None = None
@@ -5435,7 +5480,10 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
         outer = QVBoxLayout(central)
 
-        self._build_menu_bar()
+        # v0.45.0: there is no menu bar. Every non-core action
+        # lives behind the one "Everything else" button in the
+        # header row, built by _build_menu_bar below.
+        self.setMenuBar(None)
 
         header_row = QHBoxLayout()
         # T190: one tagline everywhere — the header carries the
@@ -5452,6 +5500,11 @@ class MainWindow(QMainWindow):
         header_row.addWidget(self.activity_dot)
         self.activity_text = QLabel("Idle")
         header_row.addWidget(self.activity_text)
+        # The door (v0.45.0): one button, one menu, every
+        # non-core action behind it.
+        self.door_btn = QPushButton("Everything else")
+        header_row.addWidget(self.door_btn)
+        self._build_menu_bar()
         outer.addLayout(header_row)
 
         self.splitter = QSplitter(Qt.Horizontal)
@@ -5529,14 +5582,16 @@ class MainWindow(QMainWindow):
         left_layout.addWidget(self.tree_hint)
         self.splitter.addWidget(left)
 
-        # Main area: the current training session (scrollable).
-        self.session_scroll = QScrollArea()
-        self.session_scroll.setWidgetResizable(True)
+        # Main area: the current training session. v0.45.0: no
+        # scroll area here any more — the detail sections moved
+        # to the Run details window, and what is left (checklist
+        # page, hero tile, job card, glanceable card) fits the
+        # window without scrolling.
         session = QWidget()
+        self.session_widget = session
         self.session_layout = QVBoxLayout(session)
-        self.session_scroll.setWidget(session)
         self._build_session()
-        self.splitter.addWidget(self.session_scroll)
+        self.splitter.addWidget(session)
         self._set_tab_order()
         # A wider tree pane (T78): long model names get more room
         # before they truncate, and every row carries its full text
@@ -5547,99 +5602,112 @@ class MainWindow(QMainWindow):
         # session keeps room for the hero tile — and the splitter
         # refuses to collapse a pane entirely.
         left.setMinimumWidth(200)
-        self.session_scroll.setMinimumWidth(480)
+        session.setMinimumWidth(480)
         self.splitter.setChildrenCollapsible(False)
         self.statusBar().showMessage("Stella ready.")
 
     def _build_menu_bar(self):
-        """A real menu bar (T19, U38): File, View, Help. The Menu
-        button is gone. Actions that need a selection start disabled
-        and are refreshed by _refresh_menu_state; nothing answers
-        with a "pick one first" modal anymore. Shortcuts (T82) ride
-        on the actions, so the menu shows them."""
-        bar = self.menuBar()
-        file_menu = bar.addMenu("File")
-        self._menu_action_new_profile = file_menu.addAction(
+        """The door (v0.45.0, replacing the T19 menu bar): ONE
+        menu behind the "Everything else" button in the header
+        row, holding every action that lived in File, View and
+        Help, in the old order, plus the new "Run details..."
+        entry. Quit stays last. Actions that need a selection
+        start disabled and are refreshed by _refresh_menu_state;
+        nothing answers with a "pick one first" modal anymore.
+        Shortcuts (T82) ride on the actions, so the menu shows
+        them."""
+        menu = QMenu(self.door_btn)
+        self.door_menu = menu
+        self._menu_action_new_profile = menu.addAction(
             "New profile...", self.new_profile
         )
         self._menu_action_new_profile.setShortcut(shortcut_for("new-profile"))
-        self._menu_action_new_project = file_menu.addAction(
+        self._menu_action_new_project = menu.addAction(
             "New project...", self.new_project
         )
         self._menu_action_new_project.setShortcut(shortcut_for("new-project"))
-        self._menu_action_export = file_menu.addAction(
+        self._menu_action_export = menu.addAction(
             "Export project...", self.export_project
         )
         # T171: the same exports as a single .stella file.
-        self._menu_action_export_project_zip = file_menu.addAction(
+        self._menu_action_export_project_zip = menu.addAction(
             "Export project as single file...",
             lambda: self.export_project(as_zip=True),
         )
         # T86: a whole profile (optionally with its projects) exports
         # as one package, and T105 checks a package without
         # importing it.
-        self._menu_action_export_profile = file_menu.addAction(
+        self._menu_action_export_profile = menu.addAction(
             "Export profile...", self.export_profile
         )
-        self._menu_action_export_profile_zip = file_menu.addAction(
+        self._menu_action_export_profile_zip = menu.addAction(
             "Export profile as single file...",
             lambda: self.export_profile(as_zip=True),
         )
         # T170: a recipe (settings only, no weights); T173: a bare
         # adapter.
-        self._menu_action_export_recipe = file_menu.addAction(
+        self._menu_action_export_recipe = menu.addAction(
             "Export recipe...", self.export_recipe
         )
-        self._menu_action_export_adapter = file_menu.addAction(
+        self._menu_action_export_adapter = menu.addAction(
             "Export adapter...", self.export_adapter
         )
-        self._menu_action_import = file_menu.addAction(
+        self._menu_action_import = menu.addAction(
             "Import package...", self.import_package
         )
-        self._menu_action_import_zip = file_menu.addAction(
+        self._menu_action_import_zip = menu.addAction(
             "Import single-file package...",
             self.import_single_file_package,
         )
-        self._menu_action_check = file_menu.addAction(
+        self._menu_action_check = menu.addAction(
             "Check package...", self.check_package
         )
-        self._menu_action_run = file_menu.addAction(
+        self._menu_action_run = menu.addAction(
             "Run the picked job", self._on_go
         )
         self._menu_action_run.setShortcut(shortcut_for("run-job"))
-        file_menu.addSeparator()
-        self._menu_action_settings = file_menu.addAction(
+        menu.addSeparator()
+        self._menu_action_settings = menu.addAction(
             "Settings...", self.open_settings_window
         )
         # T23: the trash is where deleted things wait, and where
         # they are deleted forever.
-        self._menu_action_trash = file_menu.addAction(
+        self._menu_action_trash = menu.addAction(
             "Trash...", self.open_trash_window
         )
-        # R94: Quit, with Ctrl+Q — wired to the window's own close
-        # path, so a running job gets the same stop-and-wait the
-        # window chrome gives (closeEvent, T36), not a second,
-        # stricter or laxer, close path.
-        file_menu.addSeparator()
-        self._menu_action_quit = file_menu.addAction("Quit", self.close)
-        self._menu_action_quit.setShortcut(shortcut_for("quit"))
-        view_menu = bar.addMenu("View")
-        self._menu_action_profiles = view_menu.addAction(
-            "Profiles", self.open_current_profile_window
+        menu.addSeparator()
+        # The old View menu's two entries, relabelled for what
+        # they open (v0.45.0): the current profile's window and
+        # the current project's window. Same slots as before.
+        self._menu_action_profiles = menu.addAction(
+            "Profile details...", self.open_current_profile_window
         )
-        self._menu_action_projects = view_menu.addAction(
-            "Projects", self.open_current_project_window
+        self._menu_action_projects = menu.addAction(
+            "Project details...", self.open_current_project_window
         )
-        help_menu = bar.addMenu("Help")
-        self._menu_action_howto = help_menu.addAction(
+        # v0.45.0: the six detail sections live in the Run
+        # details window now; this entry opens it.
+        self._menu_action_run_details = menu.addAction(
+            "Run details...", self.open_run_details_window
+        )
+        menu.addSeparator()
+        self._menu_action_howto = menu.addAction(
             "How to Use Stella...", self.open_howto_window
         )
         self._menu_action_howto.setShortcut(shortcut_for("howto"))
-        self._menu_action_chat = help_menu.addAction(
+        self._menu_action_chat = menu.addAction(
             "Chat...", self.open_chat_window
         )
         # F2 is Rename (T168); Chat moved to F3.
         self._menu_action_chat.setShortcut(shortcut_for("chat"))
+        menu.addSeparator()
+        # R94: Quit, with Ctrl+Q, last — wired to the window's own
+        # close path, so a running job gets the same stop-and-wait
+        # the window chrome gives (closeEvent, T36), not a second,
+        # stricter or laxer, close path.
+        self._menu_action_quit = menu.addAction("Quit", self.close)
+        self._menu_action_quit.setShortcut(shortcut_for("quit"))
+        self.door_btn.setMenu(menu)
 
     def _refresh_menu_state(self):
         """Grey out the actions that cannot work yet (T19): New
@@ -5662,9 +5730,9 @@ class MainWindow(QMainWindow):
         """The main area holds two pages (T15, T17): the first-run
         checklist and the bento main screen. Only one is visible at
         a time; _refresh_checklist picks. The bento is one hero tile
-        (pick a model, pick a job, press go), the glanceable card
-        (loss curve, speed, RAM, time left, epoch — T20), and the
-        train details below, in the scroll."""
+        (pick a model, pick a job, press go) and the glanceable card
+        (loss curve, speed, RAM, time left, epoch — T20). The train
+        details live in the Run details window (v0.45.0)."""
         self._build_checklist()
         self._build_bento()
 
@@ -5710,9 +5778,23 @@ class MainWindow(QMainWindow):
         self.checklist_widget = page
         self.session_layout.addWidget(page)
 
+    def _build_run_details_window(self):
+        """Create the Run details window once (v0.45.0), hidden:
+        a non-modal dialog holding a scroll area whose layout
+        the six detail sections are built into. MainWindow keeps
+        every section and widget attribute, so the engine wiring
+        does not care that the sections live in another window."""
+        win = RunDetailsWindow(parent=self)
+        self.run_details_window = win
+        self.run_details_scroll = win.scroll
+        self._run_details_layout = win.content_layout
+        return win
+
     def _build_bento(self):
-        """The bento main screen (T15): hero tile, glanceable card,
-        train details."""
+        """The bento main screen (T15): hero tile, job card and
+        glanceable card. The six detail sections are built here
+        too, widgets intact, but they live in the Run details
+        window (v0.45.0), not on this page."""
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -5956,6 +6038,11 @@ class MainWindow(QMainWindow):
         # Proof run button above: a short run, not a number.
         layout.addWidget(card)
 
+        # -- train details, in the Run details window --------------
+        # v0.45.0: the six sections below are built exactly as
+        # before, widgets and attribute names intact, but they are
+        # added to the Run details window's layout, not this page.
+        self._build_run_details_window()
         # -- train details, below, in collapsible sections ---------
         # (T80, entry 012): Dataset, Checkpoints, Training log, and
         # Sleep cycles each collapse to one header, so the scroll
@@ -5992,7 +6079,7 @@ class MainWindow(QMainWindow):
         self.dataset_health_label = QLabel("")
         self.dataset_health_label.setWordWrap(True)
         dataset_section.content_layout.addWidget(self.dataset_health_label)
-        layout.addWidget(dataset_section)
+        self._run_details_layout.addWidget(dataset_section)
         self.dataset_section = dataset_section
 
         # Run overrides (T161): a dataset and a base for THIS run
@@ -6038,7 +6125,7 @@ class MainWindow(QMainWindow):
             ),
         )
         overrides_section.content_layout.addLayout(override_form)
-        layout.addWidget(overrides_section)
+        self._run_details_layout.addWidget(overrides_section)
         self.overrides_section = overrides_section
         # v0.36.0 (N23): sections that start empty start
         # collapsed, so the main window is not one long scroll
@@ -6142,7 +6229,7 @@ class MainWindow(QMainWindow):
         checkpoints_section.content_layout.addWidget(
             self.export_estimate_label
         )
-        layout.addWidget(checkpoints_section)
+        self._run_details_layout.addWidget(checkpoints_section)
         self.checkpoints_section = checkpoints_section
         checkpoints_section.set_expanded(False)  # v0.36.0 (N23)
 
@@ -6159,7 +6246,7 @@ class MainWindow(QMainWindow):
         )
         self.run_history_hint.setWordWrap(True)
         runs_section.content_layout.addWidget(self.run_history_hint)
-        layout.addWidget(runs_section)
+        self._run_details_layout.addWidget(runs_section)
         self.runs_section = runs_section
         runs_section.set_expanded(False)  # v0.36.0 (N23)
 
@@ -6168,7 +6255,7 @@ class MainWindow(QMainWindow):
         self.train_log.setReadOnly(True)
         self.train_log.setMinimumHeight(120)
         log_section.content_layout.addWidget(self.train_log)
-        layout.addWidget(log_section)
+        self._run_details_layout.addWidget(log_section)
         self.log_section = log_section
         log_section.set_expanded(False)  # v0.36.0 (N23)
 
@@ -6220,20 +6307,23 @@ class MainWindow(QMainWindow):
         sleep_btns.addWidget(self.sleep_prune_btn)
         sleep_btns.addStretch(1)
         sleep_section.content_layout.addLayout(sleep_btns)
-        layout.addWidget(sleep_section)
+        self._run_details_layout.addWidget(sleep_section)
         self.sleep_section = sleep_section
         sleep_section.set_expanded(False)  # v0.36.0 (N23)
+        self._run_details_layout.addStretch(1)
         layout.addStretch(1)
 
         self.bento_widget = page
         self.session_layout.addWidget(page)
 
     def _set_tab_order(self):
-        """Tab walks the main screen in visual order (T82). Runs at
-        the end of _build_ui, once every panel is parented into the
-        window — setTabOrder refuses pairs in different windows,
-        and the session scroll area is still top-level while the
-        bento is being built."""
+        """Tab walks each window in visual order (T82). Runs at
+        the end of _build_ui, once every panel is parented into
+        its window — setTabOrder refuses pairs in different
+        windows, so v0.45.0 splits the old single chain in two:
+        the main window's chain covers main-window widgets only,
+        and the Run details window gets its own chain in the old
+        relative order for its widgets."""
         _chain_tab_order([
             self.tree, self.model_combo, self.new_model_btn,
             self.download_btn, self.download_cancel_btn,
@@ -6245,6 +6335,8 @@ class MainWindow(QMainWindow):
             self.job_card.cancel_btn,
             self.train_pause_btn, self.train_resume_btn,
             self.train_proof_btn, self.train_estimate_btn,
+        ])
+        _chain_tab_order([
             self.dataset_section.header_btn,
             self.train_pick_dataset_btn, self.train_sample_btn,
             self.checkpoints_section.header_btn,
@@ -7243,24 +7335,33 @@ class MainWindow(QMainWindow):
     }
 
     def _scroll_to_job_section(self, job: str) -> None:
-        """Bring the picked job's own section into view
-        (v0.41.0, S15): unfold it if it is folded, then scroll
-        the page so it sits in the viewport. No controls are
-        added or removed — the page moves to the controls that
-        belong to the job picked, so a user can press Go having
-        seen them (Sleep's Dream first switch used to sit below
+        """Expand the picked job's own section in the Run
+        details window (v0.41.0 S15, reworked v0.45.0): unfold
+        the section if it is folded, so its controls are ready
+        when the user looks at them. If the Run details window
+        is currently visible, raise it and scroll its scroll
+        area so the section sits in the viewport. If it is not
+        visible, do NOT pop it open — the expansion waits for
+        when the user opens it. No controls are added or
+        removed (Sleep's Dream first switch used to sit below
         six other sections, out of sight)."""
         attr = self._JOB_SECTIONS.get(job or "")
         section = getattr(self, attr, None) if attr else None
         if section is None:
             return
         section.set_expanded(True)
+        win = self.run_details_window
+        if win is None or not win.isVisible():
+            return
+        win.raise_()
+        win.activateWindow()
+        scroll = win.scroll
         # The scroll runs now and again once the layout settles:
         # unfolding changes the page height, and a scroll aimed
         # before the resize can land short of the section.
-        self.session_scroll.ensureWidgetVisible(section, 0, 40)
+        scroll.ensureWidgetVisible(section, 0, 40)
         QTimer.singleShot(
-            0, lambda: self.session_scroll.ensureWidgetVisible(
+            0, lambda: scroll.ensureWidgetVisible(
                 section, 0, 40
             )
         )
@@ -8366,6 +8467,19 @@ class MainWindow(QMainWindow):
         win.activateWindow()
         return win
 
+    def open_run_details_window(self):
+        """Open the Run details window (v0.45.0): the one window
+        holding the six detail sections. Created once at build
+        time; opening shows and raises it, closing only hides
+        it."""
+        win = self.run_details_window
+        if win is None:
+            return None
+        win.show()
+        win.raise_()
+        win.activateWindow()
+        return win
+
     def open_current_profile_window(self):
         self.open_profile_window()
 
@@ -8665,7 +8779,7 @@ class MainWindow(QMainWindow):
             text += f" That includes {', '.join(goes)}."
         text += (
             " You can move it back later, or delete it forever from "
-            "Trash in the File menu."
+            "Trash in the Everything else menu."
         )
         return text
 
@@ -8694,7 +8808,7 @@ class MainWindow(QMainWindow):
             text += f" That includes {', '.join(goes)}."
         text += (
             " You can move it back later, or delete it forever from "
-            "Trash in the File menu."
+            "Trash in the Everything else menu."
         )
         return text
 
@@ -8764,7 +8878,7 @@ class MainWindow(QMainWindow):
             "Profiles:\n"
             + "\n".join(f"- {name}" for name in names)
             + "\n\nYou can move them back later, or delete them "
-            "forever from Trash in the File menu."
+            "forever from Trash in the Everything else menu."
         )
         box.setIcon(QMessageBox.Warning)
         box.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
@@ -11687,6 +11801,13 @@ class MainWindow(QMainWindow):
             self._close_timer.stop()
             self._close_timer = None
         self._closing = False
+        # v0.45.0: the Run details window closes for real with
+        # the main window (its own closeEvent only hides it, so
+        # it is allowed to close first, like the satellite
+        # windows are torn down with their parent).
+        if self.run_details_window is not None:
+            self.run_details_window._allow_close = True
+            self.run_details_window.close()
         if self._chat_window is not None:
             self._chat_window.stop_worker()
         if self.download_manager.is_running():

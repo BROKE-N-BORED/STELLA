@@ -17,7 +17,7 @@ TOPICS: list[tuple[str, str]] = [
 fine-tune teaches a model a new skill by showing it examples.
 
 The short path, first time:
-1. Pick a model. File menu, then New Profile. Pick
+1. Pick a model. Everything else menu, then New Profile. Pick
    one from the list, or type a Hugging Face name like
    LiquidAI/LFM3-1.7B. That is the whole step.
 2. Get the model's weights. Press Download model on the main
@@ -276,7 +276,7 @@ merged through the same GGUF export as everything else.""",
     (
         "Export and import",
         """Export packs a project into a folder you can keep, share,
-or move to another PC. File menu, then Export project, and pick a
+or move to another PC. Everything else menu, then Export project, and pick a
 folder.
 
 The package holds: the project record, your notes,
@@ -291,7 +291,7 @@ the import keeps the cards that profile already has, the
 package's cards are skipped, and the import result warns you
 that they were skipped.
 
-Import brings a package back in. File menu, then Import package, and
+Import brings a package back in. Everything else menu, then Import package, and
 pick the export folder. It creates the profile if it is not there
 yet, and brings back the notes, checkpoints, sleep cycles, the
 trained adapter (into the project's adapter folder), and the
@@ -304,7 +304,7 @@ finished.""",
         "Recipe and adapter packages",
         """A full project package (see Export and import) carries
 everything. Sometimes you want to share just one part. Two
-smaller packages do that, both from the File menu.
+smaller packages do that, both from the Everything else menu.
 
 A recipe is the settings with no weights: the dataset
 reference, the training settings, and the notes. It is tiny,

@@ -418,27 +418,35 @@ def test_s14_weights_label_shapes():
     assert _weights_label(ready).startswith("Ready:")
 
 
-# -- S15: picking a job scrolls to its section ----------------------------
+# -- S15: picking a job unfolds (and, if open, scrolls to) its section ---
 
 
 @pytest.mark.gui
 def test_s15_picking_sleep_unfolds_and_shows_its_section(
     window, qapp
 ):
+    """S15, updated v0.45.0: the sections live in the Run
+    details window now. With that window open, picking Sleep
+    unfolds its section and scrolls the window's scroll area
+    to it; with it closed, picking only unfolds (see
+    test_v45 for the closed-window case)."""
     window.set_session("lfm3-tool", "tool-calls")
     window._checklist_dismiss()
     window.resize(1100, 700)
+    window.open_run_details_window()
+    window.run_details_window.resize(760, 500)
     qapp.processEvents()
     window.sleep_section.set_expanded(False)
     assert window.sleep_section.is_expanded() is False
     window.job_buttons["sleep"].click()
     qapp.processEvents()
     assert window.sleep_section.is_expanded() is True
-    viewport = window.session_scroll.viewport()
+    viewport = window.run_details_window.scroll.viewport()
     top = window.sleep_section.mapTo(
         viewport, window.sleep_section.rect().topLeft()
     )
     assert viewport.rect().adjusted(0, 0, 0, 60).contains(top)
+    window.run_details_window.close()
 
 
 @pytest.mark.gui
@@ -880,6 +888,6 @@ def test_s22_bridge_report_lookup_endings(monkeypatch):
 
 def test_version_is_current():
     # The current-version pin: updated at each version bump
-    # (v0.44.0 here), with the central derived pin in
+    # (v0.45.0 here), with the central derived pin in
     # test_v40.py covering every version surface.
-    assert STELLA_VERSION == "0.44.0"
+    assert STELLA_VERSION == "0.45.0"

@@ -1,3 +1,141 @@
+# STELLA v0.45.0 - Test Report
+
+The declutter build: core flow up front, extras behind one
+door, nothing removed. The File / View / Help menu bar is
+replaced by one "Everything else" button in the header row
+holding every old action in the old order (the two View
+entries relabelled "Profile details..." and "Project
+details...", Quit last, shortcuts unchanged) plus the new
+"Run details..." entry; the six detail sections (Dataset,
+Run overrides, Checkpoints, Past runs, Training log, Sleep
+cycles) move, widgets intact, into one non-modal "Run
+details" window; the main window keeps only the header,
+the Profiles tree, the checklist page and the reduced
+bento page, and fits 1366x768 without scrolling. The
+per-item record is in CHANGELOG.md, and the acceptance
+checklist is the reachability map for this build (every
+one of its 48 items is covered by the suite below).
+
+## Suite
+
+The runs below are the same 2,517 tests (the v0.44.0
+suite plus 20 new tests in tests/test_v45.py), run in
+chunks on the build machine (a single-process run of the
+whole suite OOMs on this VM; test_gui.py was run in three
+chunks by collected node id, 130 + 123 + 123).
+
+- Base suite: 2,443 passed, 74 skipped, 0 failed. Of the
+  74 skipped, 69 are training-stack tests skipped and did
+  not run on a base install - the count run_tests.sh
+  prints and requires separately (S7). Two installer
+  tests (test_uninstall_offers_to_clear_the_pip_cache and
+  test_uninstall_keeps_pip_cache_when_yes_or_tiny) hit the
+  120 s pytest timeout inside the long core chunk on a
+  heavily loaded machine; run solo on this same tree they
+  pass in 8.22 s, and neither test nor the code it covers
+  is touched by this build, so they are recorded here as
+  load flakes, not regressions. The known
+  cancel-timing flake
+  (test_install_training_button_disabled_while_job_runs)
+  passed in its chunk this run and needed no A/B re-check.
+- Full-stack suite (CI train job): not re-measured locally
+  for this batch; the suite the CI train job runs is this
+  same suite with the training stack installed, and its
+  totals land with the CI run. The base totals above are
+  the local record for v0.45.0. 69 training-stack tests
+  skipped in the base run are the ones the full-stack run
+  exists to exercise.
+
+## What was verified beyond the suite
+
+- Every part of the new shape has a test that fails
+  without it (tests/test_v45.py, 20 tests), in the
+  existing style: the door button's exact label and its
+  place in the header row; no File / View / Help menus
+  anywhere; every door entry from the reachability map
+  present by action attribute and exact text, in order,
+  with Quit last and every shortcut unchanged; the Run
+  details window opening from the door, non-modal, titled
+  "Run details", holding all six sections in the old
+  order with the engine's widgets intact; the six
+  sections gone from the main window's session page (and
+  no session scroll area left); closing the Run details
+  window hiding it, never destroying it, and the main
+  window's close closing it cleanly; picking a job
+  unfolding its section in the hidden Run details window
+  without popping it open, and scrolling to it when the
+  window is open; the bento page fitting 1366x768 with
+  every core control inside the window; and every
+  satellite window and dialog still opening by its AFTER
+  route (New Profile and New Project from the door, the
+  Profile and Project windows from "Profile details..."
+  and "Project details...", Settings, How to Use, Chat
+  and Trash from the door, and the Distill, BridgePick,
+  ProbeResults and ImportPreview dialogs unchanged,
+  with "View probe results" now inside Checkpoints in
+  the Run details window).
+- Existing tests updated where the build changes what
+  they pinned, never deleted: in tests/test_gui.py, the
+  visible-text collector now reads the door menu instead
+  of the menu bar; the window-opens test and the T19 menu
+  test now pin the door (one menu, old order, relabelled
+  View entries, Run details entry, Quit last, four
+  separators); the train-sections collapse test opens
+  the Run details window before its visibility checks;
+  and the R44 run-buttons test measures the row against
+  the window itself, since there is no session scroll
+  any more. In tests/test_v28.py, the R94 Quit test's
+  menu helper returns the door menu and also pins Quit
+  as its last entry, and the R98 shortcut collector
+  reads the door menu's actions. In tests/test_v41.py,
+  the S15 Sleep test opens the Run details window and
+  measures the scroll against its scroll area (the S15
+  Train test is unchanged: unfolding never needed the
+  scroll). The current-version pins in tests/test_v41.py,
+  tests/test_v42.py, tests/test_v43.py and
+  tests/test_v44.py now read 0.45.0, as at every version
+  bump.
+- One defect in the old code the move exposed, fixed in
+  place: CollapsibleSection.is_expanded read the content
+  widget's effective visibility, which is always False
+  while its window is hidden - in the Run details window
+  an unfolded section would have reported itself folded,
+  and the job-pick expansion could not be observed or
+  tested. It now reads the header button's checked
+  state, which is what set_expanded sets; the sections
+  in every other window behave exactly as before.
+- Judgment calls, recorded: the door menu's order is the
+  old File order, then Settings and Trash, then the
+  relabelled View entries and "Run details...", then
+  Help's two entries, with Quit moved to the very end -
+  in the old three menus Quit sat inside File, and the
+  build order says Quit stays last, so last overall is
+  where it sits now. The session scroll area is removed
+  outright rather than kept empty: the main page has
+  nothing left to scroll, and the attribute
+  (session_scroll) goes with it; the two tests that
+  measured against it are updated above. The How to Use
+  guide's older sentences that name the File menu were
+  left word for word, under this build's "nothing else
+  is reworded, CLI untouched" rule; they are wording
+  debt for a later pass, not a reachability defect -
+  every route they name still works from the door.
+- Coordinator addendum (2026-12-25, verify-like-the-user
+  pass): the wording debt above is fixed in this build
+  after all. The built-in guide is the first-time user's
+  teacher; sending them to a File menu that no longer
+  exists fails the same honesty bar as an unreachable
+  feature, and the fix is wording only. Nine strings now
+  name the door: four in stella/howto.py ("Everything
+  else menu, then New Profile / Export project / Import
+  package", "both from the Everything else menu"), three
+  in stella/gui.py and two in stella/cli.py ("Trash in
+  the Everything else menu"). No test pinned the old
+  wording. The changed-files list grows by stella/cli.py
+  and stella/howto.py (15 paths), and the suite was
+  re-verified from a fresh unzip of the rebuilt zip
+  after this fix.
+
 # STELLA v0.44.0 - Test Report
 
 The final P3 batch (S55 to S72) of the review finish run

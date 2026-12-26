@@ -1455,19 +1455,19 @@ def test_switching_jobs_keeps_one_pick(window, qapp):
 
 
 def _file_menu(window):
-    for action in window.menuBar().actions():
-        menu = action.menu()
-        if menu is not None and menu.title() == "File":
-            return menu
-    raise AssertionError("no File menu")
+    # v0.45.0: the File menu is gone; its actions live in the
+    # one door menu behind the "Everything else" button.
+    return window.door_menu
 
 
 def test_file_menu_has_quit_with_ctrl_q(window):
-    """R94 Done: File has Quit, with Ctrl+Q."""
+    """R94 Done, updated v0.45.0: the door menu has Quit, with
+    Ctrl+Q, and Quit is its last entry."""
     quit_action = window._menu_action_quit
     assert quit_action.text() == "Quit"
     assert quit_action.shortcut().toString() == "Ctrl+Q"
     assert quit_action in _file_menu(window).actions()
+    assert _file_menu(window).actions()[-1] is quit_action
 
 
 def test_quit_action_closes_window(window, qapp):
@@ -1655,19 +1655,16 @@ def test_shortcuts_topic_is_generated_from_registry():
 
 def _gui_shortcuts(window):
     """Every shortcut the live main window actually wires: its
-    QShortcuts plus its menu actions' shortcuts."""
+    QShortcuts plus its door menu actions' shortcuts."""
     from PySide6.QtGui import QShortcut
 
     found = set()
     for shortcut in window.findChildren(QShortcut):
         found.add(shortcut.key().toString())
-    for action in window.menuBar().actions():
-        menu = action.menu()
-        if menu is None:
-            continue
-        for sub in menu.actions():
-            if not sub.shortcut().isEmpty():
-                found.add(sub.shortcut().toString())
+    # v0.45.0: the shortcuts ride on the door menu's actions.
+    for sub in window.door_menu.actions():
+        if not sub.shortcut().isEmpty():
+            found.add(sub.shortcut().toString())
     return found
 
 

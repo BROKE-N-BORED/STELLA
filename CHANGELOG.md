@@ -1,5 +1,51 @@
 # Changelog
 
+## v0.45.0 - 2026-12-25
+
+The declutter build: core flow up front, extras behind one
+door, nothing removed. The main window used to open with a
+menu bar of three menus and one long scroll of detail
+sections under the training cards; both are gone, and
+everything they held is one click away in its new place.
+
+- The File, View and Help menu bar is removed. In the
+  header row, after the activity text, one button labelled
+  "Everything else" holds a single menu with every action
+  that lived in those menus, in the old order, with every
+  keyboard shortcut unchanged and Quit last. The two old
+  View entries are relabelled "Profile details..." and
+  "Project details..."; they open the same windows through
+  the same slots as before.
+- The six detail sections that sat in the main window's
+  scroll (Dataset, Run overrides, Checkpoints, Past runs,
+  Training log, Sleep cycles) move, widgets intact, into
+  one new non-modal window titled "Run details", opened
+  from the new "Run details..." entry in the door menu.
+  The window is created once; closing it hides it, and the
+  main window's own close closes it cleanly. Every widget
+  and section attribute name on the main window is
+  unchanged, so the engine wiring does not change.
+- The main window now holds only the header row (title,
+  activity light and text, the door button), the Profiles
+  tree, the first-run checklist page, and the bento page
+  reduced to the session title and summary, the hero tile,
+  the job card and the glanceable card. There is no scroll
+  of sections, and at 1366x768 the bento page fits without
+  scrolling.
+- Picking a job still unfolds that job's section (the S15
+  behaviour), now inside the Run details window: if that
+  window is visible it is raised and scrolled to the
+  section; if it is not visible, nothing pops open — the
+  unfolded section waits for when the user opens it.
+- The tab order splits with the windows: the main window's
+  chain covers its own widgets, and the Run details window
+  has its own chain in the old relative order.
+- Nothing else changes: the CLI is untouched, no feature
+  is removed or reworded beyond the two View relabels and
+  the new door entry, and every other window and dialog
+  opens by the same route as before, with its menu route
+  now in the door.
+
 ## v0.44.0 - 2026-12-23
 
 The final P3 batch (S55 to S72) of the review finish run

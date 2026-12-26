@@ -115,13 +115,10 @@ def _visible_texts(window):
         texts.append(widget.toolTip())
         if widget.isWindow():
             texts.append(widget.windowTitle())
-    for action in window.menuBar().actions():
-        menu = action.menu()
-        if menu is None:
-            continue
-        texts.append(menu.title())
-        for sub in menu.actions():
-            texts.append(sub.text())
+    # v0.45.0: there is no menu bar; every action lives in the
+    # one door menu behind the "Everything else" button.
+    for sub in window.door_menu.actions():
+        texts.append(sub.text())
     tree = window.tree
     for i in range(tree.topLevelItemCount()):
         top = tree.topLevelItem(i)
@@ -136,11 +133,10 @@ def _visible_texts(window):
 
 def test_window_opens_with_menu_tree_and_session(window):
     assert window.isVisible()
-    assert window.menuBar() is not None
-    menus = [
-        a.menu() for a in window.menuBar().actions() if a.menu() is not None
-    ]
-    assert [m.title() for m in menus] == ["File", "View", "Help"]
+    # v0.45.0: no menu bar; the one door button is in the header.
+    assert window.menuBar().actions() == []
+    assert window.door_btn.text() == "Everything else"
+    assert window.door_btn.menu() is window.door_menu
     assert window.tree.topLevelItemCount() == 1
     assert window.tree.topLevelItem(0).childCount() == 1
     assert window.session_title.text() == "No training session yet."
@@ -201,43 +197,45 @@ def test_status_bar_is_the_only_status(window):
 
 
 def test_menu_bar_has_expected_menus_and_actions(window):
-    """T19: a real menu bar, File / View / Help, actions in order."""
-    bar = window.menuBar()
-    menus = [a.menu() for a in bar.actions() if a.menu() is not None]
-    assert [m.title() for m in menus] == ["File", "View", "Help"]
-    actions = {
-        m.title(): [a.text() for a in m.actions() if not a.isSeparator()]
-        for m in menus
-    }
-    assert actions == {
-        "File": [
-            "New profile...",
-            "New project...",
-            "Export project...",
-            "Export project as single file...",  # T171
-            "Export profile...",  # T86
-            "Export profile as single file...",  # T171
-            "Export recipe...",  # T170
-            "Export adapter...",  # T173
-            "Import package...",
-            "Import single-file package...",  # T171
-            "Check package...",  # T105
-            "Run the picked job",
-            "Settings...",
-            "Trash...",  # T23: deleted things wait here, and are
-            # deleted forever here.
-            "Quit",  # R94: with Ctrl+Q.
-        ],
-        "View": ["Profiles", "Projects"],
-        "Help": ["How to Use Stella...", "Chat..."],
-    }
-    file_menu = menus[0]
-    separators = [a for a in file_menu.actions() if a.isSeparator()]
-    # R94: a second separator, before Quit.
-    assert len(separators) == 2
-    # The old Menu button is gone (T19).
+    """T19, updated v0.45.0: the File / View / Help menu bar is
+    gone; the ONE door menu behind the "Everything else" button
+    holds every action, in the old order, Quit last."""
+    assert window.door_btn.text() == "Everything else"
+    assert window.menuBar().actions() == []
+    actions = [
+        a.text() for a in window.door_menu.actions()
+        if not a.isSeparator()
+    ]
+    assert actions == [
+        "New profile...",
+        "New project...",
+        "Export project...",
+        "Export project as single file...",  # T171
+        "Export profile...",  # T86
+        "Export profile as single file...",  # T171
+        "Export recipe...",  # T170
+        "Export adapter...",  # T173
+        "Import package...",
+        "Import single-file package...",  # T171
+        "Check package...",  # T105
+        "Run the picked job",
+        "Settings...",
+        "Trash...",  # T23: deleted things wait here, and are
+        # deleted forever here.
+        "Profile details...",  # v0.45.0: was View / Profiles.
+        "Project details...",  # v0.45.0: was View / Projects.
+        "Run details...",  # v0.45.0: NEW, opens the sections.
+        "How to Use Stella...",
+        "Chat...",
+        "Quit",  # R94: with Ctrl+Q, and last.
+    ]
+    separators = [
+        a for a in window.door_menu.actions() if a.isSeparator()
+    ]
+    assert len(separators) == 4
+    # Every action is the same attribute the old menus held.
+    assert window.door_menu.actions()[-1] is window._menu_action_quit
     assert not hasattr(window, "menu_button")
-    assert not hasattr(window, "menu")
 
 
 def test_menu_new_profile_opens_dialog(window, qapp):
@@ -4045,11 +4043,14 @@ def test_settings_sections_are_collapsible(window, qapp):
 
 
 def test_main_window_train_sections_collapse(window, qapp):
-    """T80, updated v0.36.0 (N23): the sections that start empty
-    start collapsed (Dataset starts open — it is the next step
-    in the flow), and every header still opens and closes its
-    section."""
+    """T80, updated v0.36.0 (N23) and v0.45.0: the sections that
+    start empty start collapsed (Dataset starts open — it is
+    the next step in the flow), and every header still opens
+    and closes its section. v0.45.0: the sections live in the
+    Run details window, so it is opened before the visibility
+    checks below."""
     window._checklist_dismiss()
+    window.open_run_details_window()
     qapp.processEvents()
     assert window.dataset_section.is_expanded()
     for section in (
@@ -4069,6 +4070,7 @@ def test_main_window_train_sections_collapse(window, qapp):
     assert window.log_section.is_expanded() is False
     assert window.log_section.content.isVisible() is False
     assert window.train_log.isVisible() is False
+    window.run_details_window.close()
 
 
 def test_stylesheet_is_stellas_own_look(qapp):
@@ -9005,7 +9007,8 @@ def test_picker_remeasures_ram_on_refresh(window, monkeypatch, seed_models):
 
 def test_run_buttons_visible_at_1366x768(window, qapp):
     """R44: the full Pause / Resume / Proof run / Estimate row is
-    visible at 1366x768 with no scroll."""
+    visible at 1366x768 with no scroll (v0.45.0: no session
+    scroll exists; the row is measured against the window)."""
     from PySide6.QtCore import QPoint
 
     window.resize(1366, 768)
@@ -9017,8 +9020,9 @@ def test_run_buttons_visible_at_1366x768(window, qapp):
     window.check_dismiss_btn.click()
     qapp.processEvents()
     assert window.bento_widget.isVisible()
-    viewport = window.session_scroll.viewport()
-    height = viewport.height()
+    # v0.45.0: there is no session scroll any more — the row is
+    # measured against the window itself at 1366x768.
+    height = window.height()
     for button in (
         window.train_pause_btn, window.train_resume_btn,
         window.train_proof_btn, window.train_estimate_btn,
@@ -9028,11 +9032,11 @@ def test_run_buttons_visible_at_1366x768(window, qapp):
         # or the row check below passes on nonsense numbers.
         assert 0 < button.height() < 100, button.text()
         assert button.isVisibleTo(window), button.text()
-        top = button.mapTo(viewport, QPoint(0, 0)).y()
+        top = button.mapTo(window, QPoint(0, 0)).y()
         bottom = top + button.height()
         assert 0 <= top, button.text()
         assert bottom <= height, (
-            f"{button.text()} bottom {bottom} below viewport {height}"
+            f"{button.text()} bottom {bottom} below window {height}"
         )
 
 

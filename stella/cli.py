@@ -987,7 +987,7 @@ def cmd_delete_profile(args) -> int:
         print(
             f"Moved profile {args.name!r} to the trash ({trash}). "
             "Move it back to undo, or delete it forever from Trash "
-            "in the File menu."
+            "in the Everything else menu."
         )
     return 0
 
@@ -1155,7 +1155,7 @@ def cmd_delete_project(args) -> int:
         print(
             f"Moved project {args.name!r} to the trash ({trash}). "
             "Move it back to undo, or delete it forever from Trash "
-            "in the File menu."
+            "in the Everything else menu."
         )
     return 0
 
